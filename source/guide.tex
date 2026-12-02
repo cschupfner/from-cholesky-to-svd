@@ -1,0 +1,1599 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=2.3cm,headheight=14pt]{geometry}
+\usepackage[LGR,T1]{fontenc}
+\usepackage[greek.polutoniko,english]{babel}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{graphicx,booktabs,array,tabularx,enumitem}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{needspace}
+% keep headings (and their epigraphs) together with the text that follows
+\usepackage{etoolbox}
+\pretocmd{\section}{\Needspace{9\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{6\baselineskip}}{}{}
+\newcommand{\epigraphsection}{\Needspace{18\baselineskip}}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont={bf,color=navy}}
+
+\definecolor{navy}{HTML}{1F4E79}
+\definecolor{accent}{HTML}{D9822B}
+\definecolor{codebg}{HTML}{F5F7FA}
+\definecolor{softblue}{HTML}{EAF1F8}
+
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.6em}{}[{\color{navy!40}\titlerule}]
+\titleformat{\subsection}{\large\bfseries\color{navy}}{\thesubsection}{0.5em}{}
+\newcommand{\partheading}[2]{\par\Needspace{16\baselineskip}\bigskip\begin{center}{\large\scshape\color{accent}#1}\\[2pt]{\Large\bfseries\color{navy}#2}\end{center}\smallskip}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyfoot[L]{\small\color{gray}From Cholesky to the SVD --- Primer \& Implementation Guide \quad v1.0}
+\fancyfoot[R]{\small\color{gray}Page \thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+\theoremstyle{definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{definition}[theorem]{Definition}
+
+\newtcolorbox{keybox}[1][]{colback=softblue,colframe=navy,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,#1}
+\newtcolorbox{warnbox}[1][]{colback=accent!8,colframe=accent,boxrule=0.6pt,arc=2pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt,fonttitle=\bfseries,#1}
+
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codebg},frame=leftline,
+  framerule=2.5pt,rulecolor=\color{navy},xleftmargin=8pt,framexleftmargin=6pt,
+  keywordstyle=\color{navy}\bfseries,commentstyle=\color{gray}\itshape,
+  stringstyle=\color{accent!80!black},showstringspaces=false,columns=fullflexible,
+  keepspaces=true,breaklines=true,language=Python,aboveskip=6pt,belowskip=6pt,
+  literate={-}{-}1}
+
+\definecolor{lensgeo}{HTML}{2E7D32}
+\definecolor{lensnum}{HTML}{6A3D9A}
+\newcommand{\lensbadge}[2]{{\color{#1}\textsc{#2}}}
+\newcommand{\LA}{\lensbadge{navy}{algebra}}
+\newcommand{\LG}{\lensbadge{lensgeo}{geometry}}
+\newcommand{\LP}{\lensbadge{accent}{probability}}
+\newcommand{\LN}{\lensbadge{lensnum}{number theory}}
+\newcommand{\lvl}[1]{{\color{accent}\ifcase#1\or$\star$\or$\star\star$\or$\star\star\star$\fi}}
+\newtcolorbox{connbox}[1][]{colback=white,colframe=lensgeo,boxrule=0.6pt,leftrule=3pt,arc=1pt,
+  left=6pt,right=6pt,top=3pt,bottom=3pt,fonttitle=\bfseries\small,title={Connections},coltitle=white,colbacktitle=lensgeo,#1}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\T}{^{\top}}
+\newcommand{\x}{\mathbf{x}}
+\newcommand{\y}{\mathbf{y}}
+\newcommand{\bb}{\mathbf{b}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\rank}{\operatorname{rank}}
+
+\hypersetup{pdfauthor={Christian Schupfner},pdfsubject={Version 1.0, December 2026},pdfpagelayout=SinglePage,pdfstartview=Fit,pdfpagemode=UseOutlines,pdfcenterwindow=true,pdfdisplaydoctitle=true,pdftitle={From Cholesky to the SVD: Matrix Decompositions and the Geometry of SPD Matrices}}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\begin{document}
+
+%================================ TITLE
+\begin{center}
+{\small\scshape\color{accent}\textls[120]{Numerical Linear Algebra \& Scientific Computing}}\\[6pt]
+{\LARGE\bfseries\color{navy} From Cholesky to the SVD}\\[4pt]
+{\large\color{navy} Matrix Decompositions and the Geometry of SPD Matrices}\\[3pt]{\normalsize\color{navy} A Primer and Implementation Guide}\\[6pt]
+{\itshape Cholesky, LU, QR, eigen- and singular value decompositions, Gram matrices and ellipsoids,\\ with applications in machine learning, physics and number theory}\\[8pt]
+{\normalsize\bfseries Christian Schupfner}\\[1pt]
+{\small Version 1.0, December 2026\quad$\cdot$\quad\href{https://github.com/cschupfner/from-cholesky-to-svd}{\texttt{github.com/cschupfner/from-cholesky-to-svd}}}
+\end{center}
+{\color{navy!40}\rule{\linewidth}{0.6pt}}
+
+\noindent{\small\textbf{About these notes.} I wrote this guide during my machine-learning studies in Tübingen, to connect the algebraic, geometric, probabilistic and number-theoretic views of matrix decompositions. It is meant for students who know basic linear algebra (matrix products, transposes, inverses, a first encounter with eigenvalues) and enough Python to run the listings. Corrections and comments are very welcome as issues on the GitHub page, where the latest version and the notebook are also kept. Drafted with the help of Claude (Anthropic); all worked examples and code were checked by running them.\\[3pt]
+{\footnotesize\color{gray}\copyright\ 2026 Christian Schupfner. Text and figures: \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. Code and notebook: MIT License.}}
+
+\vfill
+\begin{center}
+\begin{minipage}{0.95\linewidth}\centering
+{\large\itshape\color{navy}``Algebra is but written geometry and geometry is but figured algebra.''}\\[3pt]
+{\small\itshape\color{gray}« L'algèbre n'est qu'une géométrie écrite, la géométrie n'est qu'une algèbre figurée. »}\\[3pt]
+{\small --- Sophie Germain, \emph{Pensées diverses}}
+\end{minipage}
+\end{center}
+\vfill
+
+\noindent This guide moves back and forth between the two halves of Germain's sentence: factorizations on one side, ellipses and their axes on the other. Solid boxes form the core path. Dashed boxes are branches you can take or skip. The companion notebook (\texttt{from\_cholesky\_to\_svd\_companion.ipynb}) lets you explore each part interactively.
+
+\vfill
+\begin{center}
+\begin{tikzpicture}[scale=1,yscale=1.15,
+  core/.style={draw=navy,fill=softblue,rounded corners=3pt,align=center,font=\small,minimum width=3.45cm,minimum height=1.25cm,line width=0.8pt},
+  side/.style={draw=accent,fill=accent!7,rounded corners=3pt,align=center,font=\small,minimum width=3.45cm,minimum height=1.1cm,dashed,line width=0.8pt},
+  arr/.style={-{Stealth[length=2.4mm]},navy,line width=0.9pt},
+  darr/.style={-{Stealth[length=2mm]},accent,dashed,line width=0.8pt},
+  pg/.style={font=\scriptsize\color{gray}}]
+\node[core] (I)   at (0,0)     {\textbf{I}\quad Cholesky\\[-1pt]{\footnotesize $A=LL^\top$, p.\,\pageref{pt:I}}};
+\node[core] (II)  at (4.15,0)  {\textbf{II}\quad Decompositions\\[-1pt]{\footnotesize LU, QR, eigen, p.\,\pageref{pt:II}}};
+\node[core] (III) at (8.3,0)   {\textbf{III}\quad SVD\\[-1pt]{\footnotesize $A=U\Sigma V^\top$, p.\,\pageref{pt:III}}};
+\node[core] (Int) at (12.45,0) {\textbf{Interlude}\quad Gram\\[-1pt]{\footnotesize $A^\top A$, p.\,\pageref{pt:Int}}};
+\node[core] (IV)  at (12.45,-2.35) {\textbf{IV}\quad SPD geometry\\[-1pt]{\footnotesize ellipsoids, p.\,\pageref{pt:IV}}};
+\node[core] (VI)  at (8.3,-2.35)   {\textbf{VI}\quad Large scale\\[-1pt]{\footnotesize CG, low rank, p.\,\pageref{pt:VI}}};
+\node[core] (Cap) at (4.15,-2.35)  {\textbf{Synthesis}\\[-1pt]{\footnotesize Gaussian process, p.\,\pageref{pt:Cap}}};
+\node[core,fill=navy!12] (Map) at (0,-2.35) {\textbf{Map}\quad\& exercises\\[-1pt]{\footnotesize p.\,\pageref{sec:map}}};
+\node[side] (V)   at (12.45,-4.6) {\textbf{V}\quad Riemannian\\[-1pt]{\footnotesize advanced, p.\,\pageref{pt:V}}};
+\node[side] (Out) at (8.3,-4.6) {\textbf{Outlook}\quad Physics\\[-1pt]{\footnotesize quantum, GR, p.\,\pageref{pt:Out}}};
+\node[side] (Ext) at (0,-4.6) {\textbf{Extra}\quad Number theory\\[-1pt]{\footnotesize quadratic forms, p.\,\pageref{pt:Ext}}};
+\draw[arr] (I)--(II); \draw[arr] (II)--(III); \draw[arr] (III)--(Int); \draw[arr] (Int)--(IV);
+\draw[arr] (IV)--(VI); \draw[arr] (VI)--(Cap); \draw[arr] (Cap)--(Map);
+\node[side] (Info) at (4.15,-4.6) {\textbf{Outlook}\quad Information\\[-1pt]{\footnotesize entropy, MDL, p.\,\pageref{pt:Info}}};
+\draw[darr] (IV)--(V); \draw[darr] (Cap)--(Info); \draw[darr] (Cap.south)--++(0,-0.45)-|(Out.north); \draw[darr] (Cap.south)--++(0,-0.45)-|(Ext.north);
+\end{tikzpicture}
+\end{center}
+
+\vfill
+\noindent{\small You can read the guide front to back, but you do not have to: each part opens with a one-page visual primer, ends with a short \emph{Connections} box, and can be read on its own. For readers who like a plan, Appendix~\ref{sec:howto} suggests a few shorter paths and lists the level of each part.}
+\vfill
+\clearpage
+\section*{Four ways to look at one matrix}
+\addcontentsline{toc}{part}{Four ways to look at one matrix}\label{sec:lenses}
+\begin{center}
+\begin{minipage}{0.9\linewidth}\centering
+{\itshape\color{navy}Now I a fourfold vision see / And a fourfold vision is given to me \dots\\ May God us keep / From Single vision \& Newtons sleep}\\[2pt]
+{\small --- William Blake, letter to Thomas Butts (1802)}
+\end{minipage}
+\end{center}
+\vspace{2pt}
+
+\noindent The whole guide rests on one observation: a symmetric positive definite matrix can be read in four ways, and each reading makes different questions easy. Take the single matrix $A=\left(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right)$:
+
+\begin{figure}[h]
+\centering\includegraphics[width=0.9\linewidth]{fig/four_lenses.pdf}
+\caption{One matrix, four lenses. The same $A$ is a product of simple factors, an ellipse, a Gaussian and an integer quadratic form.}
+\label{fig:lenses}
+\end{figure}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}l X l@{}}
+\toprule
+\textbf{Lens} & \textbf{What $A$ is, and what this reading makes easy} & \textbf{Main parts}\\\midrule
+\LA & a product of simple factors, $A=LL\T=V\Lambda V\T$: solving, inverting, determinants, cost and stability & I, II, VI\\
+\LG & an ellipse, the image of the unit circle under $L$: axes, conditioning, rank, low-rank structure, distances between ellipses & III, IV, V\\
+\LP & the covariance of a Gaussian $\mathcal N(\mathbf 0,A)$: sampling, whitening, Bayesian updates, likelihoods, kernels & IV, Synthesis\\
+\LN & an integer quadratic form $\x\T A\x$: which integers it represents, its shortest vectors, reduction & Extra\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent The interesting content of the guide lies in the \textbf{bridges} between the lenses. Each is a theorem or algorithm that translates a statement in one lens into another:
+\begin{itemize}[itemsep=1pt]
+\item \textbf{Cholesky} (\LA$\leftrightarrow$\LG$\leftrightarrow$\LP): $L$ is the triangular square root. It maps the circle onto the ellipse and white noise onto the Gaussian (Section~\ref{sec:geometry}).
+\item \textbf{Eigen- and singular value decomposition} (\LA$\leftrightarrow$\LG): $\Lambda$ and $V$ are the squared semi-axes and the axis directions (here $\sqrt3$ along $(1,1)$ and $1$ along $(1,-1)$; Section~\ref{sec:svdellipse}).
+\item \textbf{Gram matrices} (\LA$\leftrightarrow$\LG): every SPD matrix is $B\T B$ for some $B$. Any matrix produces an ellipse (Section~\ref{sec:gram}).
+\item \textbf{Schur complement} (\LA$\leftrightarrow$\LP): one Cholesky step is conditioning a Gaussian (Section~\ref{sec:bayes}).
+\item \textbf{Log-determinant} (\LA$\leftrightarrow$\LG$\leftrightarrow$\LP): $2\sum\log\ell_{ii}$ is the log-volume of the ellipse, the entropy of the Gaussian, and a term in every Gaussian likelihood. Here $\det A=3$ (Section~\ref{sec:info}).
+\item \textbf{Congruence and reduction} (\LG$\leftrightarrow$\LN): real changes of basis can turn any ellipse into a circle, while integer ones only \emph{reduce} it. Here $2x^2+2xy+2y^2$ is already reduced, and its six minimal points form the hexagonal lattice (Section~\ref{sec:forms}).
+\end{itemize}
+
+
+\clearpage
+
+
+\noindent\textbf{Notation.} Matrices are upper-case, vectors bold lower-case, scalars italic. $\|\cdot\|$ is the Euclidean (2-)norm, $I$ the identity, $\kappa(A)=\|A\|\,\|A^{-1}\|$ the condition number, and a \emph{flop} one floating-point addition or multiplication (we quote leading-order counts). A few symbols carry two standard meanings. The table fixes which one applies where.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}l X X@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} & \textbf{Where}\\\midrule
+$L$ & Cholesky factor (lower triangular, $A=LL\T$); any square root used for whitening & everywhere\\
+$\Sigma$ & matrix of singular values in $A=U\Sigma V\T$ & Part III\\
+$\Sigma$ & covariance matrix (SPD) & Parts I, IV--VI\\
+$D$ & diagonal factor in $LDL\T$ (Part II); singular values of a data matrix (Section~\ref{sec:pcaridge}) & as stated\\
+$\mathcal L$ & loss function (calligraphic, not the Cholesky factor) & Part V\\
+$A\succ0$, $A\succeq0$ & $A$ is positive definite / positive semidefinite & from Part IV\\
+``kernel'' & (i) \emph{kernel function} $k(\x,\x')$ in machine learning: a similarity, an inner product of features $\bm\phi(\x)\T\bm\phi(\x')$ and a covariance; its \emph{kernel matrix} $K_{ij}=k(\x_i,\x_j)$ is a PSD Gram matrix (Section~\ref{sec:kernels}). (ii) $\ker A=\{\x:A\x=\mathbf 0\}$, the null space. The two meanings are unrelated. & (i) Parts I, IV, VI, Synthesis; (ii) Interlude\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\tableofcontents
+\vspace{-4pt}
+
+\clearpage
+\partheading{Part I}{The Cholesky Decomposition}
+\phantomsection\label{pt:I}\addcontentsline{toc}{part}{Part I --- The Cholesky Decomposition}
+\begin{figure}[h]
+\centering\includegraphics[width=\linewidth]{fig/overview.png}
+\caption{Part I at a glance: why SPD structure is worth exploiting, the shape of $A=LL^\top$, the sphere-to-ellipsoid geometry, and the $3\times3$ running example (Section~\ref{sec:example}).}
+\label{fig:overview}
+\end{figure}
+
+
+%================================ 1
+\section{Motivation: why factor SPD matrices?}\label{sec:motivation}
+
+Solving linear systems $A\x=\bb$ is the computational core of least-squares regression, Gaussian-process inference, Newton-type optimisation and the numerical solution of PDEs. For a general square $A$, Gaussian elimination (LU decomposition) needs about $\tfrac23 n^3$ flops. Many matrices that occur in practice, however, have extra structure: they are \emph{symmetric positive definite}.
+
+\begin{definition}[SPD]
+A real $n\times n$ matrix $A$ is \emph{symmetric positive definite} (SPD) if $A=A\T$ and $\x\T A\x>0$ for every nonzero $\x\in\R^n$. Equivalent characterisations: all eigenvalues of $A$ are positive; all leading principal minors $\det A_{1:k,1:k}$ are positive; $A=B\T B$ for some $B$ with linearly independent columns.
+\end{definition}
+
+Typical SPD matrices are covariance matrices $\Sigma$ (when no variable is a linear combination of the others), Gram matrices $X\T X$ of full-column-rank data, kernel matrices $K+\sigma^2 I$ in Gaussian processes, Hessians of strictly convex functions, and discretised elliptic operators such as the finite-difference Laplacian.
+
+\begin{keybox}[title=Cholesky decomposition]
+Every SPD matrix can be written \emph{uniquely} as
+\[
+A = LL\T,\qquad L \text{ lower triangular with } \ell_{ii}>0 .
+\]
+\end{keybox}
+
+Using this structure pays off in four ways:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l X X@{}}
+\toprule
+Criterion & LU with partial pivoting ($PA=LU$) & Cholesky ($A=LL\T$)\\\midrule
+Cost & $\approx\tfrac23 n^3$ flops & $\approx\tfrac13 n^3$ flops (half the work), plus $n$ square roots\\
+Memory & two triangular factors ($L$ and $U$) & one triangular factor; can overwrite the lower triangle of $A$\\
+Stability & needs row pivoting to control growth of entries & backward stable \emph{without} pivoting: $\ell_{ij}^2\le a_{ii}$, so entries can never grow\\
+Diagnostics & works for any nonsingular $A$ & in exact arithmetic, fails (non-positive pivot) exactly when a symmetric $A$ is not positive definite, so it doubles as the cheapest practical test for SPD. In floating point, a nearly singular SPD matrix can also fail (Section~\ref{sec:numerics})\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The bound $\ell_{ij}^2\le a_{ii}$ follows directly from $a_{ii}=\sum_{k\le i}\ell_{ik}^2$ (row $i$ of $L$ has squared length $a_{ii}$). That bound is why no pivoting is needed.
+
+%================================ 2
+\section{Existence and uniqueness}\label{sec:existence}
+
+\begin{theorem}
+$A\in\R^{n\times n}$ is SPD if and only if $A=LL\T$ for a lower-triangular $L$ with positive diagonal. This $L$ is unique.
+\end{theorem}
+
+\noindent\emph{Proof sketch (induction via the Schur complement).} Partition
+\[
+A=\begin{pmatrix} a_{11} & \mathbf{a}\T\\ \mathbf{a} & A_{22}\end{pmatrix},\qquad
+L=\begin{pmatrix} \ell_{11} & \mathbf{0}\T\\ \bm{\ell} & L_{22}\end{pmatrix}.
+\]
+Matching $A=LL\T$ block by block gives $\ell_{11}=\sqrt{a_{11}}$, $\bm\ell=\mathbf{a}/\ell_{11}$ and $L_{22}L_{22}\T = A_{22}-\mathbf{a}\mathbf{a}\T/a_{11} =: S$. Since $A$ is SPD, $a_{11}=\mathbf{e}_1\T A\mathbf{e}_1>0$, so the square root is real and positive, and the Schur complement $S$ is again SPD (for $\mathbf{z}\neq\mathbf 0$ choose $\x=(-\mathbf a\T\mathbf z/a_{11},\,\mathbf z)$; then $\mathbf z\T S\mathbf z=\x\T A\x>0$). Apply the same step to $S$, which has size $n-1$. Each step is forced, so $L$ is unique. Conversely, if $A=LL\T$ with $L$ nonsingular, then $\x\T A\x=\|L\T\x\|^2>0$ for $\x\neq\mathbf 0$. \hfill$\square$
+
+\smallskip
+\paragraph{Complex matrices.} Everything in this guide carries over to complex \emph{Hermitian} matrices ($A=A^*$, the conjugate transpose) with $A=LL^*$. Transposes become conjugate transposes and orthogonal matrices become unitary ones. This is the setting of quantum mechanics, where observables and density matrices are Hermitian.
+
+This proof \emph{is} the algorithm. Take one square root, scale one column, update the remaining block, and repeat. Read this way, Cholesky is Gaussian elimination that keeps symmetry.
+
+%================================ 3
+\section{Geometric intuition: a triangular ``square root''}\label{sec:geometry}
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.92\linewidth]{fig/chol_geometry.pdf}
+\caption{The Cholesky factor of $A=\left(\begin{smallmatrix}4&2.4\\2.4&2.25\end{smallmatrix}\right)$ maps the unit circle onto the ellipse $\x\T A^{-1}\x=1$, and standard-normal samples (grey) onto samples with covariance $A$. Because $L$ is lower triangular, $L\mathbf e_2$ stays on the $x_2$-axis. Only the first basis vector is ``tilted''.}
+\label{fig:geom}
+\end{figure}
+
+An SPD matrix defines an ellipsoid $\mathcal E=\{\x:\x\T A^{-1}\x=1\}$. Substitute $\x=L\y$:
+\[
+\x\T A^{-1}\x=(L\y)\T(LL\T)^{-1}(L\y)=\y\T L\T L^{-\top}L^{-1}L\y=\y\T\y .
+\]
+So $L$ maps the unit sphere $\{\y\T\y=1\}$ \emph{onto} $\mathcal E$ (Figure~\ref{fig:geom}). This gives two complementary readings.
+
+\begin{itemize}
+\item \textbf{Colouring} ($\x=L\y$). If $\y\sim\mathcal N(\mathbf 0,I)$, then $\x$ has covariance $\mathbb E[\x\x\T]=L\,\mathbb E[\y\y\T]L\T=A$. This is how correlated Gaussian samples are generated in practice.
+\item \textbf{Whitening} ($\y=L^{-1}\x$, computed by \emph{solving} $L\y=\x$). This removes correlations and rescales to unit variance. The squared norm $\|\y\|^2=\x\T A^{-1}\x$ is the Mahalanobis distance.
+\end{itemize}
+
+\begin{warnbox}[title=Not the only square root]
+Any $B$ with $BB\T=A$ maps the sphere onto the same ellipsoid. If $Q$ is orthogonal, then $(LQ)(LQ)\T=A$ as well. Two choices are special. The \emph{symmetric} square root $A^{1/2}=V\Lambda^{1/2}V\T$ (from the eigendecomposition, Section~\ref{sec:eig}) is the unique SPD one and stretches along the principal axes. The \emph{Cholesky} factor is the unique \emph{triangular} one. It is much cheaper to compute and to solve with, but its columns are generally not the principal axes. ``Rotates'' is therefore not quite the right word for $L$: it is a stretch combined with a shear.
+\end{warnbox}
+
+%================================ 4
+\section{Deriving the algorithm}\label{sec:algorithm}
+
+Write $a_{ij}=\sum_{k}\ell_{ik}\ell_{jk}$, the dot product of rows $i$ and $j$ of $L$. Because $L$ is lower triangular, $\ell_{jk}=0$ for $k>j$. So for $i\ge j$ the smaller index $j$ cuts the sum off at $k=j$:
+\[
+a_{ij}=\sum_{k=1}^{j-1}\ell_{ik}\ell_{jk}+\ell_{ij}\ell_{jj}.
+\]
+Solving for the newest unknown gives, column by column ($j=1,\dots,n$):
+\begin{keybox}
+\vspace{-8pt}
+\begin{align*}
+\ell_{jj}&=\sqrt{\,a_{jj}-\textstyle\sum_{k=1}^{j-1}\ell_{jk}^2\,} &&\text{(diagonal)}\\
+\ell_{ij}&=\frac{1}{\ell_{jj}}\Bigl(a_{ij}-\textstyle\sum_{k=1}^{j-1}\ell_{ik}\ell_{jk}\Bigr),\quad i=j+1,\dots,n &&\text{(below the diagonal)}
+\end{align*}
+\vspace{-12pt}
+\end{keybox}
+Every quantity on the right-hand side is already known when it is needed. The expression under the root is the $j$-th pivot. It is positive for every $j$ exactly when $A$ is SPD.
+
+\paragraph{Where does $\tfrac13 n^3$ come from?} Entry $(i,j)$ costs about $2j$ flops (one dot product of length $j-1$). Summing over the lower triangle gives $\sum_{j=1}^n 2j(n-j)\approx 2\cdot\tfrac{n^3}{6}=\tfrac{n^3}{3}$. Each subsequent solve with the factor costs only $2n^2$ flops (two triangular solves). So when the same $A$ is used with many right-hand sides, factor once and reuse the factor.
+
+\paragraph{Orderings.} The same formulas can be evaluated in different loop orders, and they all give the same $L$. \emph{Cholesky--Banachiewicz} computes $L$ row by row. \emph{Cholesky--Crout} computes it column by column, which is the version shown here and in Listing~\ref{lst:pure}. The \emph{right-looking} (outer-product) form follows the proof in Section~\ref{sec:existence} and updates the trailing Schur complement. LAPACK (\texttt{potrf}) uses blocked variants because they make better use of the cache.
+
+%================================ 5
+\section{Worked example}\label{sec:example}
+
+Take
+\[
+A=\begin{pmatrix}4&12&-16\\12&37&-43\\-16&-43&98\end{pmatrix}.
+\]
+
+\begin{enumerate}[label=\textbf{Column \arabic*:},leftmargin=*,align=left]
+\item No earlier columns, so
+$\ell_{11}=\sqrt{4}=2,\quad \ell_{21}=12/2=6,\quad \ell_{31}=-16/2=-8.$
+\item Subtract the contribution of column~1:\\
+$\ell_{22}=\sqrt{37-6^2}=\sqrt{1}=1,\quad \ell_{32}=\bigl(-43-(-8)(6)\bigr)/1=5.$
+\item Subtract the contributions of columns 1 and 2:\\
+$\ell_{33}=\sqrt{98-(-8)^2-5^2}=\sqrt{98-64-25}=\sqrt 9=3.$
+\end{enumerate}
+\[
+L=\begin{pmatrix}2&0&0\\6&1&0\\-8&5&3\end{pmatrix},\qquad
+LL\T=\begin{pmatrix}2&0&0\\6&1&0\\-8&5&3\end{pmatrix}\begin{pmatrix}2&6&-8\\0&1&5\\0&0&3\end{pmatrix}=\begin{pmatrix}4&12&-16\\12&37&-43\\-16&-43&98\end{pmatrix}=A.\;\checkmark
+\]
+The pivots $4,\,1,\,9$ are all positive, which confirms that $A$ is SPD. As a by-product, $\det A=(\prod_i\ell_{ii})^2=(2\cdot1\cdot3)^2=36$.
+
+\paragraph{Solving $A\x=\bb$ with $\bb=(1,2,3)\T$.} Forward substitution $L\y=\bb$ gives $y_1=\tfrac12$, $y_2=2-6\cdot\tfrac12=-1$, $y_3=\bigl(3+8\cdot\tfrac12-5\cdot(-1)\bigr)/3=4$. Back substitution $L\T\x=\y$ gives $x_3=\tfrac43$, $x_2=-1-5\cdot\tfrac43=-\tfrac{23}{3}$, and $x_1=\bigl(\tfrac12-6x_2+8x_3\bigr)/2=\tfrac{343}{12}\approx 28.58$. At no point is $A^{-1}$ formed.
+
+%================================ 6
+\section{Implementation}\label{sec:impl}
+
+\subsection{From scratch (pure Python)}
+Listing~\ref{lst:pure} mirrors the formulas of Section~\ref{sec:algorithm}. It is written for clarity, not speed: the loops are $O(n^3)$ in interpreted Python.
+
+\lstinputlisting[caption={Column-oriented Cholesky (Crout) and an SPD solver.},label=lst:pure,captionpos=b]{../code/cholesky_pure.py}
+
+\noindent Output: $L$ = \texttt{[[2,0,0],[6,1,0],[-8,5,3]]} and $\x\approx(28.583,\,-7.667,\,1.333)$, which matches Section~\ref{sec:example}.
+
+\subsection{In practice (NumPy / SciPy)}
+In real work, call LAPACK through NumPy or SciPy. It is faster by orders of magnitude and handles blocking and edge cases.
+
+\lstinputlisting[caption={Library routines, log-determinant, sampling, whitening, and ``jitter''.},label=lst:np,captionpos=b]{../code/cholesky_numpy.py}
+
+%================================ 7
+\section{Numerical practice}\label{sec:numerics}
+
+\begin{itemize}
+\item \textbf{Backward stability.} The computed $\hat L$ satisfies $\hat L\hat L\T=A+E$ with $\|E\|\lesssim c_n\,u\,\|A\|$ ($u\approx10^{-16}$ in double precision). The \emph{forward} error in $\x$ still scales with $\kappa(A)$. Cholesky cannot fix an ill-conditioned problem, but it adds no instability of its own.
+\item \textbf{Symmetry is assumed, not checked.} Library routines read only one triangle. If $A$ is non-symmetric by mistake, you silently factor a different matrix. Symmetrise first if in doubt: $A\leftarrow\tfrac12(A+A\T)$.
+\item \textbf{Nearly singular matrices and jitter.} Kernel and covariance matrices are often only positive \emph{semi}definite, or are SPD only up to round-off. Then a pivot may come out as $\le 0$. The standard fix is to factor $A+\varepsilon I$ with a tiny $\varepsilon$ (``jitter'' or ``nugget''; see \texttt{safe\_cholesky} in Listing~\ref{lst:np}). For a genuinely semidefinite matrix, \emph{pivoted} Cholesky ($P\T AP=LL\T$, LAPACK \texttt{pstrf}) reveals the numerical rank.
+\item \textbf{Never invert.} To compute $A^{-1}\bb$, solve with the factor. To compute $\log\det A$, use $2\sum_i\log\ell_{ii}$, which never overflows. To compute $\operatorname{tr}(A^{-1}B)$, solve against the columns of $B$.
+\item \textbf{Updates.} If $A$ changes by a rank-one term $\pm\mathbf v\mathbf v\T$, the factor can be \emph{updated} in $O(n^2)$ instead of refactored in $O(n^3)$. This is useful in online learning and active-set methods.
+\end{itemize}
+
+%================================ 8
+\section{Where Cholesky appears in machine learning}\label{sec:apps}
+
+\begin{itemize}
+\item \textbf{Gaussian processes.} With $K_y=K+\sigma^2I=LL\T$ and $\bm\alpha=L\T\backslash(L\backslash\mathbf y)$, the log marginal likelihood is
+$-\tfrac12\mathbf y\T\bm\alpha-\sum_i\log\ell_{ii}-\tfrac n2\log 2\pi$.
+A single factorisation of cost $\tfrac13n^3$ gives both the data-fit term and the log-determinant.
+\item \textbf{Sampling} from $\mathcal N(\bm\mu,\Sigma)$: $\x=\bm\mu+L\mathbf z$ with $\mathbf z\sim\mathcal N(\mathbf 0,I)$. This is also the \emph{reparameterisation trick} for full-covariance variational posteriors, where one usually learns $L$ directly so that $\Sigma=LL\T$ is SPD by construction.
+\item \textbf{Least squares via normal equations.} $X\T X\bm\beta=X\T\mathbf y$ can be solved by Cholesky. Note, however, that $\kappa(X\T X)=\kappa(X)^2$. For ill-conditioned $X$, prefer QR (Section~\ref{sec:qr}) or the SVD (Section~\ref{sec:svd}).
+\item \textbf{Newton and Gauss--Newton steps.} The Cholesky factorisation of the Hessian solves $H\mathbf p=-\nabla f$, and its failure is a cheap signal that $H$ is not positive definite (so the step would not point downhill).
+\item \textbf{Kalman filters and Gaussian message passing.} Square-root filters propagate Cholesky factors instead of covariances, which keeps them SPD despite round-off.
+\end{itemize}
+
+\begin{connbox}
+\LA:\ $A=LL\T$ is Gaussian elimination that keeps symmetry (Section~\ref{sec:existence}). It reappears as $LDL\T$ (Section~\ref{sec:others}) and, stopped early, as pivoted Cholesky (Section~\ref{sec:pivchol}).\\
+\LG:\ $L$ maps the circle onto the ellipse (Section~\ref{sec:geometry}). Its freedom up to a rotation $Q$ returns as Gram matrices (Section~\ref{sec:gram}) and as $GL(n)/O(n)$ (Section~\ref{sec:ellipsoids}).\\
+\LP:\ $L$ colours white noise and $2\sum\log\ell_{ii}$ is the log-volume. The pivots are conditional variances (Section~\ref{sec:bayes}).\\
+\LN:\ For $2\times2$ forms, ``all pivots positive'' is ``discriminant negative'' (Section~\ref{sec:forms}).
+\end{connbox}
+
+%=====================================================================
+\clearpage
+\partheading{Part II}{The Family of Matrix Decompositions}
+\phantomsection\label{pt:II}\addcontentsline{toc}{part}{Part II --- The Family of Matrix Decompositions}
+\begin{figure}[h]
+\centering\includegraphics[width=\linewidth]{fig/primer2.png}
+\caption{Part II at a glance: factorizations replace one hard matrix by triangular, orthogonal and diagonal pieces; elimination gives LU and LDL$^\top$; orthogonal methods give QR, eigen- and Schur decompositions; generality costs flops.}
+\end{figure}
+
+\section{Other decompositions}\label{sec:others}
+
+Every factorization writes a matrix as a product of simpler factors: triangular, orthogonal or diagonal. Which factorization applies depends on what you know about the matrix. The more structure you can assume, the cheaper and more specialised the factorization (Figure~\ref{fig:tree}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=7mm and 4mm,
+  q/.style={draw=navy,fill=softblue,rounded corners=2pt,align=center,font=\small,inner sep=4pt},
+  a/.style={draw=accent,fill=accent!10,rounded corners=2pt,align=center,font=\small\bfseries,inner sep=4pt},
+  >={Stealth[length=2mm]}]
+\node[q] (sq) {Is $A$ square?};
+\node[a,left=22mm of sq] (svd) {SVD / QR\\[-1pt]\footnotesize\mdseries (least squares, rank)};
+\node[q,below=of sq] (sym) {Is $A$ symmetric?};
+\node[a,left=22mm of sym] (lu) {LU with pivoting\\[-1pt]\footnotesize\mdseries $PA=LU$};
+\node[q,below=of sym] (pd) {Positive definite?};
+\node[a,left=22mm of pd] (ldl) {LDL$^\top$ (Bunch--Kaufman)\\[-1pt]\footnotesize\mdseries $PAP^\top=LDL^\top$};
+\node[a,below=of pd] (ch) {Cholesky $A=LL^\top$};
+\node[q,right=18mm of sym] (need) {Need eigenvalues /\\ singular values?};
+\node[a,below=of need] (eig) {Symmetric: $A=V\Lambda V^\top$\\ General: Schur $A=QTQ^*$\\ Any shape: SVD $U\Sigma V^\top$};
+\draw[->] (sq) -- node[above,font=\footnotesize]{no} (svd);
+\draw[->] (sq) -- node[right,font=\footnotesize]{yes} (sym);
+\draw[->] (sym) -- node[above,font=\footnotesize]{no} (lu);
+\draw[->] (sym) -- node[right,font=\footnotesize]{yes} (pd);
+\draw[->] (pd) -- node[above,font=\footnotesize]{no/unsure} (ldl);
+\draw[->] (pd) -- node[right,font=\footnotesize]{yes} (ch);
+\draw[->] (need) -- (eig);
+\node[font=\footnotesize\itshape,align=center,above=1mm of need] {spectral questions:};
+\end{tikzpicture}
+\caption{A practical decision guide for linear systems (left column) and spectral questions (right). Move down the left column as long as the answer is ``yes'': each step gains structure, speed and stability.}
+\label{fig:tree}
+\end{figure}
+
+%-------- LU
+\subsection{LU decomposition: $PA=LU$}
+\textbf{Applies to} any square, nonsingular $A$. $L$ is \emph{unit} lower triangular ($\ell_{ii}=1$), $U$ is upper triangular, and $P$ is a permutation matrix. LU is Gaussian elimination with the multipliers stored. Cost: $\tfrac23 n^3$.
+
+\paragraph{Why pivoting?} Without row exchanges, a tiny pivot destroys accuracy. Take
+$A=\left(\begin{smallmatrix}\varepsilon&1\\1&1\end{smallmatrix}\right)$ with $\varepsilon=10^{-20}$. Eliminating without a swap uses the multiplier $1/\varepsilon=10^{20}$ and gives $u_{22}=1-10^{20}$, which rounds to $-10^{20}$. The information in $a_{22}$ is lost, and the computed solution of $A\x=(1,2)\T$ is $\x\approx(0,1)$ instead of the correct $\approx(1,1)$. Partial pivoting swaps the rows first so that every multiplier satisfies $|\ell_{ij}|\le1$. Bounded multipliers are not yet a guarantee: backward stability also needs the \emph{growth factor} $\max|u_{ij}|/\max|a_{ij}|$ to stay small, and for partial pivoting it can reach $2^{n-1}$ (Wilkinson's example: ones on the diagonal and in the last column, $-1$ below the diagonal). Such matrices practically never arise, so LU with partial pivoting is backward stable \emph{in practice}, and it is what every library uses. Cholesky never needs this step, because of the bound $\ell_{ij}^2\le a_{ii}$ from Section~\ref{sec:motivation}.
+
+%-------- LDL
+\subsection{LDL$^\top$: the square-root-free relative}
+Factor the diagonal out of the Cholesky factor: $L_{\text{chol}}=\tilde L D^{1/2}$, which gives $A=\tilde L D\tilde L\T$ with $\tilde L$ unit lower triangular. For our running example,
+\[
+A=\underbrace{\begin{pmatrix}1&0&0\\3&1&0\\-4&5&1\end{pmatrix}}_{\tilde L}
+\underbrace{\begin{pmatrix}4&&\\&1&\\&&9\end{pmatrix}}_{D}
+\underbrace{\begin{pmatrix}1&3&-4\\0&1&5\\0&0&1\end{pmatrix}}_{\tilde L\T}.
+\]
+The pivots from Section~\ref{sec:example} reappear on the diagonal of $D$. LDL$^\top$ needs no square roots, and with symmetric pivoting using $1{\times}1$ and $2{\times}2$ blocks (Bunch--Kaufman, \texttt{scipy.linalg.ldl}) it also handles symmetric \emph{indefinite} matrices, such as the KKT systems of constrained optimisation. By Sylvester's law of inertia, the signs of $D$ count the positive and negative eigenvalues of $A$.
+
+%-------- QR
+\subsection{QR decomposition: $A=QR$}\label{sec:qr}
+\textbf{Applies to} any $m\times n$ matrix with $m\ge n$. $Q$ has orthonormal columns ($Q\T Q=I$) and $R$ is upper triangular. It is computed stably with Householder reflections (cost $2mn^2-\tfrac23n^3$). Classical Gram--Schmidt is the textbook version, but it loses orthogonality in floating point.
+
+\paragraph{Least squares without squaring the condition number.} Since $\|Q\T\mathbf v\|=\|\mathbf v\|$ for $\mathbf v$ in the range of $Q$, minimising $\|X\bm\beta-\mathbf y\|$ reduces to the triangular system $R\bm\beta=Q\T\mathbf y$. This works with $\kappa(X)$ rather than $\kappa(X)^2$.
+
+\begin{keybox}[title=QR meets Cholesky]
+$X\T X=(QR)\T QR=R\T R$. Hence $R\T$ is the Cholesky factor of $X\T X$ (up to the signs of its rows). For $X=\left(\begin{smallmatrix}1&1\\1&2\\1&3\end{smallmatrix}\right)$: $X\T X=\left(\begin{smallmatrix}3&6\\6&14\end{smallmatrix}\right)$, whose Cholesky factor has rows $(\sqrt3,0)$ and $(2\sqrt3,\sqrt2)$, and $|R|=\left(\begin{smallmatrix}\sqrt3&2\sqrt3\\0&\sqrt2\end{smallmatrix}\right)$. QR therefore gives you the Cholesky factor of the Gram matrix \emph{without ever forming} $X\T X$.
+\end{keybox}
+
+%-------- Eigen
+\subsection{Eigendecomposition and Schur form}\label{sec:eig}
+\textbf{Symmetric case (spectral theorem).} Every real symmetric $A$ can be written $A=V\Lambda V\T$ with $V$ orthogonal and $\Lambda=\diag(\lambda_1,\dots,\lambda_n)$ real. $A$ is SPD if and only if all $\lambda_i>0$. This gives the symmetric square root $A^{1/2}=V\Lambda^{1/2}V\T$ and, more generally, matrix functions $f(A)=Vf(\Lambda)V\T$ such as $\exp(A)$ and $\log(A)$. Cost: about $\tfrac43n^3$ for eigenvalues only and about $9n^3$ with eigenvectors (\texttt{numpy.linalg.eigh}).
+\smallskip
+
+\textbf{General square case.} $A=V\Lambda V^{-1}$ exists only when $A$ has $n$ independent eigenvectors. Even then $V$ may be badly conditioned, and the eigenvalues can be complex. For example, the rotation $\left(\begin{smallmatrix}0&-1\\1&0\end{smallmatrix}\right)$ has eigenvalues $\pm i$, and $\left(\begin{smallmatrix}1&1\\0&1\end{smallmatrix}\right)$ cannot be diagonalised at all. The robust alternative is the \textbf{Schur decomposition} $A=QTQ^*$ with $Q$ unitary and $T$ upper triangular, which exists for \emph{every} square matrix and is what eigenvalue solvers actually compute (QR algorithm).
+
+%-------- Table
+\subsection{What eigenvalues see: stretch, flip, rotate, shear}\label{sec:eiggeo}
+An eigenvector is a direction that $A$ maps onto its own line: $A\mathbf v=\lambda\mathbf v$. The eigenvalue says what happens on that line, and the pattern of eigenvalues reveals the geometry of the whole map. Figure~\ref{fig:eiggallery} shows six $2\times2$ cases.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/eig_gallery.pdf}
+\caption{Six $2\times2$ matrices acting on the unit circle (cases 1--5) and one quadratic form (case 6). Case 3 is the only one in which negative eigenvalues produce a rotation: two flips make a half-turn. A genuine rotation (case 4) has no real eigendirection at all. The shear (case 5) has the double eigenvalue $1$, so its eigenvalues do not register the visible deformation, while its singular values do.}
+\label{fig:eiggallery}
+\end{figure}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}l l c c >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Case} & \textbf{Eigenvalues} & $\det$ & \textbf{Real eigendirections} & \textbf{Geometric meaning}\\\midrule
+1 stretch & $2,\ 0.6$ & $1.2$ & 2, orthogonal & stretch along the eigenvectors ($\sigma_i=\lambda_i$)\\
+2 reflection & $1.5,\ -0.7$ & $-1.05$ & 2, orthogonal & one flip: reflection plus stretch; orientation reversed\\
+3 half-turn & $-1.5,\ -0.7$ & $1.05$ & 2, orthogonal & two flips $=$ rotation by $180^\circ$, plus stretch\\
+4 rotation & $e^{\pm i\pi/3}$ & $1$ & none & rotation by $60^\circ$: angle $=\arg\lambda$, $|\lambda|=\sigma=1$\\
+5 shear & $1,\ 1$ & $1$ & 1 (defective) & shear: invisible to eigenvalues; $\sigma=\varphi,\ 1/\varphi$\\
+6 indefinite form & $3,\ -1$ & $-3$ & 2, orthogonal & as a form $\x\T A\x$: a saddle; level sets are hyperbolas\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{itemize}
+\item \textbf{Rotation lives in non-real eigenvalues.} In a real matrix, non-real eigenvalues always come in conjugate pairs $\lambda=a\pm ib=r e^{\pm i\theta}$. Each pair belongs to an invariant plane in which $A$ rotates by $\theta$ and scales by $r=|\lambda|$; purely imaginary eigenvalues $\pm ib$ are the special case $\theta=90^\circ$. Conversely, a rotation by $\theta\neq0,\pi$ leaves no direction on its own line, so its eigenvalues are $e^{\pm i\theta}$. Two refinements: the rotation happens in a basis that need not be orthogonal ($A$ is \emph{similar} to $r\,R(\theta)$ on that plane), so in ordinary coordinates points travel around an ellipse rather than a circle unless $A$ is normal; and a 3D rotation keeps one real eigenvalue $1$ for its axis. The real Schur form (Section~\ref{sec:eig}) keeps each pair as a $2\times2$ block on its diagonal.
+\item \textbf{Negative real eigenvalues are flips.} Vectors on that eigenline are sent to the opposite side of the origin and scaled by $|\lambda|$. One flip is a reflection ($\det<0$), which no rotation can produce. Two flips make a rotation by exactly $180^\circ$, the one rotation whose eigenvalues ($-1,-1$) are real. In general, an odd number of negative eigenvalues reverses orientation and an even number does not.
+\item \textbf{Shear is what eigenvalues cannot see.} The shear has the double eigenvalue $1$ and only one eigendirection (a \emph{defective} matrix), yet it clearly deforms the circle. Its singular values $\varphi\approx1.618$ and $1/\varphi\approx0.618$ register the deformation (Section~\ref{sec:gram}). Eigenvalues describe what happens \emph{along} invariant lines, singular values describe the actual stretching, and the two agree in modulus ($\sigma_i=|\lambda_i|$) exactly for \emph{normal} matrices ($A\T A=AA\T$). Cases 1--4 and 6 are normal. The shear is not, and departure from normality is a measure of ``how much shear'' a matrix contains.
+\item \textbf{Shears are everywhere in this guide.} The unit triangular factor $\tilde L$ in $LDL\T$ is a shear, so Cholesky is \emph{shear $\times$ scaling}. In QR, $R=$ scaling $\times$ shear, so QR is \emph{rotation $\times$ scaling $\times$ shear}. The polar decomposition rewrites any shear as a rotation times a stretch along tilted axes.
+\item \textbf{Two readings of a symmetric matrix.} As a \emph{map}, a negative eigenvalue flips (case 2). As a \emph{quadratic form} $\x\T A\x$, it marks a direction of negative curvature: a saddle instead of a bowl (case 6), with hyperbolas as level sets. That is why Cholesky fails, why $LDL\T$ counts the signs (Sylvester's law of inertia), and why the same picture reappears in Pell's equation (Section~\ref{sec:forms}) and in the Lorentzian metric of relativity (Section~\ref{sec:physics}).
+\item \textbf{Bookkeeping that always holds:} $\det A=\prod_i\lambda_i$, $|\det A|=\prod_i\sigma_i$, $\operatorname{tr}A=\sum_i\lambda_i$, and $|\lambda_i|$ always lies between $\sigma_{\min}$ and $\sigma_{\max}$. Singular values are never negative. A flip is absorbed into $U$ or $V$, which then has determinant $-1$.
+\end{itemize}
+
+\subsection{Comparison at a glance}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Factorization} & \textbf{Form} & \textbf{Requires} & \textbf{Cost ($n{\times}n$)} & \textbf{Typical use}\\\midrule
+Cholesky & $LL\T$ & SPD & $\tfrac13n^3$ & SPD systems, GPs, sampling, log-det\\
+LDL$^\top$ & $PLDL\T P\T$ & symmetric & $\tfrac13n^3$ & indefinite symmetric (KKT) systems\\
+LU & $P\T LU$ & square, nonsingular & $\tfrac23n^3$ & general linear systems, determinants\\
+QR & $QR$ & any $m\ge n$ & $\tfrac43n^3$ & least squares, orthonormal bases\\
+Sym.\ eigen & $V\Lambda V\T$ & symmetric & $\approx9n^3$ & PCA on covariances, matrix functions\\
+Schur & $QTQ^*$ & square & $\approx25n^3$ & eigenvalues of general matrices\\
+SVD & $U\Sigma V\T$ & \emph{nothing} & $\approx21n^3$ & rank, pseudoinverse, low-rank, PCA\\
+\bottomrule
+\end{tabularx}
+\end{center}
+{\footnotesize Costs are leading-order flop counts including the computation of all factors (Golub \& Van Loan, \emph{Matrix Computations}). They are indicative, because real run times depend heavily on memory traffic.}
+
+\needspace{16\baselineskip}
+\lstinputlisting[caption={All of Part II in a few lines of SciPy.},label=lst:others,captionpos=b]{../code/others_demo.py}
+
+\begin{connbox}
+\LA:\ $LDL\T$'s diagonal is the Cholesky pivots, and QR's $R$ is the Cholesky factor of $X\T X$: the factorizations are relatives, not strangers.\\
+\LG:\ Eigenvectors are invariant lines, and their signs flip or rotate (Section~\ref{sec:eiggeo}). The shear, which eigenvalues cannot see, is the reason for the SVD in Part~III.\\
+\LG:\ The signs of $D$ in $LDL\T$ separate ellipses from hyperbolas, which return in Pell's equation (Section~\ref{sec:forms}) and the Lorentzian metric (Section~\ref{sec:physics}).
+\end{connbox}
+
+%=====================================================================
+\clearpage
+\partheading{Part III}{The Singular Value Decomposition}
+\phantomsection\label{pt:III}\addcontentsline{toc}{part}{Part III --- The Singular Value Decomposition}
+\begin{center}
+\begin{minipage}{0.9\linewidth}\centering
+{\itshape\color{navy}``Nature loves to hide.''}\\[2pt]
+{\small\color{gray}\foreignlanguage{greek}{φύσις κρύπτεσθαι φιλεῖ.}}\\[2pt]
+{\small --- Heraclitus, fragment B123}
+\end{minipage}
+\end{center}
+\vspace{2pt}
+\begin{figure}[h]
+\centering\includegraphics[width=\linewidth]{fig/primer3.png}
+\caption{Part III at a glance: every matrix has an SVD; geometrically it rotates, stretches and rotates; it reveals rank, norms, conditioning and the pseudoinverse; truncating it gives the best low-rank approximation.}
+\end{figure}
+
+\begin{keybox}[title=New to the SVD?]
+Read Section~\ref{sec:svdellipse} \emph{before} the formal theorem below. It builds the SVD from one question, ``which direction does $A$ stretch most?'', using only matrix--vector products, lengths and right angles. Then read Section~\ref{sec:rss} and work through the $2\times2$ example in Section~\ref{sec:svdex} by hand. In the companion notebook (Part~4), turn the sweep slider and watch $\|A\mathbf v\|$ peak at $\sigma_1$. Section~\ref{sec:eiggeo} explains why eigenvalues alone are not enough, and Section~\ref{sec:pcaridge} shows what the SVD is used for.
+\end{keybox}
+
+\section{The singular value decomposition}\label{sec:svd}
+
+\begin{theorem}[SVD]
+\emph{Every} real $m\times n$ matrix $A$ (square or rectangular, of any rank) can be written
+\[
+A=U\Sigma V\T=\sum_{i=1}^{r}\sigma_i\,\mathbf u_i\mathbf v_i\T,
+\]
+with $U\in\R^{m\times m}$ and $V\in\R^{n\times n}$ orthogonal, and $\Sigma\in\R^{m\times n}$ zero except for the \emph{singular values} $\sigma_1\ge\sigma_2\ge\dots\ge\sigma_r>0$ on its diagonal, where $r=\rank A$. The $\sigma_i$ are unique. The singular vectors are unique up to sign when the $\sigma_i$ are distinct.
+\end{theorem}
+
+(Here $\Sigma$ is the matrix of singular values, not a covariance; see the notation table.) The sum form says that $A$ is a weighted sum of $r$ rank-one ``layers'' $\mathbf u_i\mathbf v_i\T$, ordered by importance. The \emph{thin} SVD keeps only the first $\min(m,n)$ columns of $U$ and $V$ (\texttt{full\_matrices=False}), and the \emph{compact} SVD keeps only the first $r$.
+
+\subsection{Discovering the SVD from the ellipse}\label{sec:svdellipse}
+The theorem can also be \emph{discovered} instead of stated, by asking purely geometric questions about the ellipse that $A$ makes out of the unit circle (Figure~\ref{fig:svdsweep}).
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/svd_sweep.pdf}
+\caption{Sweeping a unit vector $\mathbf v(\theta)$ around the circle (left; colour encodes $\theta$) traces the image ellipse $A\mathbf v(\theta)$ (middle) for $A=\left(\begin{smallmatrix}3&0\\4&5\end{smallmatrix}\right)$. The stretch $\|A\mathbf v(\theta)\|$ (right) peaks at $\sigma_1=3\sqrt5$ for $\theta=45^\circ$ and bottoms out at $\sigma_2=\sqrt5$ exactly $90^\circ$ later. The longest and shortest axes come from perpendicular inputs.}
+\label{fig:svdsweep}
+\end{figure}
+
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=*,align=left]
+\item \textbf{The longest axis.} Which input direction is stretched most? Define
+\[
+\sigma_1=\max_{\|\mathbf v\|=1}\|A\mathbf v\|,\qquad \mathbf v_1=\text{the maximiser},\qquad \mathbf u_1=A\mathbf v_1/\sigma_1 .
+\]
+The maximum exists because the sphere is compact. $\sigma_1\mathbf u_1$ is the longest semi-axis of the image ellipsoid.
+\item \textbf{Why $A\T A$ appears.} Maximising $\|A\mathbf v\|^2=\mathbf v\T A\T A\mathbf v$ subject to $\mathbf v\T\mathbf v=1$ with a Lagrange multiplier gives $A\T A\mathbf v=\lambda\mathbf v$ with $\lambda=\|A\mathbf v\|^2=\sigma^2$. The singular values squared are eigenvalues of the Gram matrix. Section~\ref{sec:svd} observes this; here it is \emph{derived}.
+\item \textbf{Perpendicular stays perpendicular.} Take any $\mathbf w\perp\mathbf v_1$ and move along the circle: $f(t)=\|A(\cos t\,\mathbf v_1+\sin t\,\mathbf w)\|^2$ has its maximum at $t=0$, so $f'(0)=2(A\mathbf v_1)\T(A\mathbf w)=0$. Hence \emph{$A$ maps the hyperplane $\mathbf v_1^\perp$ into $\mathbf u_1^\perp$}. Geometrically: at the tip of the longest axis, the ellipse's tangent is perpendicular to that axis.
+\item \textbf{Repeat.} Restrict $A$ to $\mathbf v_1^\perp$, which maps into $\mathbf u_1^\perp$. Its longest axis gives $\sigma_2\le\sigma_1$, $\mathbf v_2$ and $\mathbf u_2$, and so on. After $r=\rank A$ steps we have orthonormal $\mathbf v_i$, orthonormal $\mathbf u_i$ and $A\mathbf v_i=\sigma_i\mathbf u_i$, i.e.\ $AV=U\Sigma$, i.e.\ $A=U\Sigma V\T$.
+\end{enumerate}
+
+\noindent This is a complete existence proof of the SVD, and it explains what each factor \emph{is}. The $\sigma_i$ are the semi-axis lengths of the image ellipsoid, the $\mathbf u_i$ are its axis directions, and the $\mathbf v_i$ are the inputs that land on them. Other results then have direct geometric readings. Eckart--Young keeps the longest axes. $\kappa_2=\sigma_1/\sigma_n$ is the ratio of the longest to the shortest axis. The rank is the number of axes that have not collapsed to zero. Likewise $\sigma_n=\min_{\|\mathbf v\|=1}\|A\mathbf v\|$, and more generally each $\sigma_k$ is a max--min over subspaces (Courant--Fischer).
+
+\subsection{Geometry: rotate, stretch, rotate}\label{sec:rss}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/svd_geometry.pdf}
+\caption{$A=\left(\begin{smallmatrix}3&0\\4&5\end{smallmatrix}\right)$ acting on the unit circle, one SVD factor at a time. $V\T$ turns the right singular vectors $\mathbf v_1,\mathbf v_2$ onto the coordinate axes, $\Sigma$ stretches the axes by $\sigma_1=3\sqrt5$ and $\sigma_2=\sqrt5$, and $U$ turns them into the directions $\mathbf u_1,\mathbf u_2$. In general $A\mathbf v_i=\sigma_i\mathbf u_i$.}
+\label{fig:svdgeom}
+\end{figure}
+
+Every linear map, of any shape, does the same three things (Figure~\ref{fig:svdgeom}): an orthogonal change of coordinates in the input space ($V\T$), independent scaling along the axes ($\Sigma$, which also drops or adds dimensions when $m\neq n$), and an orthogonal change of coordinates in the output space ($U$). The unit sphere is always mapped to an ellipsoid whose semi-axes are $\sigma_i\mathbf u_i$. Compare Section~\ref{sec:geometry}: Cholesky gives \emph{a} map from the sphere to this ellipsoid, and the SVD gives its principal axes.
+
+\subsection{Connection to eigenvalues, and a worked example}\label{sec:svdex}
+From $A=U\Sigma V\T$:
+\[
+A\T A=V(\Sigma\T\Sigma)V\T,\qquad AA\T=U(\Sigma\Sigma\T)U\T .
+\]
+So the $\mathbf v_i$ are eigenvectors of $A\T A$, the $\mathbf u_i$ are eigenvectors of $AA\T$, and $\sigma_i^2$ are the shared nonzero eigenvalues.
+
+\paragraph{Example.} For $A=\left(\begin{smallmatrix}3&0\\4&5\end{smallmatrix}\right)$, we get $A\T A=\left(\begin{smallmatrix}25&20\\20&25\end{smallmatrix}\right)$ with eigenvalues $45$ and $5$ and eigenvectors $\mathbf v_1=\tfrac{1}{\sqrt2}(1,1)\T$ and $\mathbf v_2=\tfrac1{\sqrt2}(1,-1)\T$. Therefore $\sigma_1=\sqrt{45}=3\sqrt5$ and $\sigma_2=\sqrt5$. Then $\mathbf u_i=A\mathbf v_i/\sigma_i$ gives $\mathbf u_1=\tfrac1{\sqrt{10}}(1,3)\T$ and $\mathbf u_2=\tfrac1{\sqrt{10}}(3,-1)\T$:
+\[
+\begin{pmatrix}3&0\\4&5\end{pmatrix}
+=\underbrace{\tfrac{1}{\sqrt{10}}\begin{pmatrix}1&3\\3&-1\end{pmatrix}}_{U}
+\underbrace{\begin{pmatrix}3\sqrt5&0\\0&\sqrt5\end{pmatrix}}_{\Sigma}
+\underbrace{\tfrac{1}{\sqrt2}\begin{pmatrix}1&1\\1&-1\end{pmatrix}}_{V\T}.
+\]
+Check: $\sigma_1\sigma_2=15=|\det A|$, and $\kappa_2(A)=\sigma_1/\sigma_2=3$.
+
+\paragraph{The running example again.} The matrix $A$ of Section~\ref{sec:example} is SPD, so its SVD \emph{is} its eigendecomposition: $\sigma_i=\lambda_i\approx123.48,\ 15.50,\ 0.0188$. Its condition number is $\kappa(A)\approx6.6\cdot10^3$, while its Cholesky factor has $\kappa(L)\approx81=\sqrt{\kappa(A)}$ (Section~\ref{sec:bigpicture}). The innocent-looking integer matrix is already moderately ill-conditioned. That is invisible in its entries but obvious from its singular values.
+
+\begin{warnbox}[title=Use this for understanding{,} not for computing]
+Forming $A\T A$ squares the condition number. Singular values below about $\sqrt{u}\,\sigma_1\approx10^{-8}\sigma_1$ are then lost in round-off. Library SVDs (Golub--Kahan bidiagonalisation followed by an implicit QR or divide-and-conquer iteration) work on $A$ directly.
+\end{warnbox}
+
+\subsection{What the SVD tells you}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l X@{}}
+\toprule
+Rank & $\rank A=$ number of nonzero $\sigma_i$; numerically, the number above a tolerance such as $\sigma_1\max(m,n)\,u$.\\
+Four subspaces & $\mathbf u_{1..r}$ span the range, $\mathbf u_{r+1..m}$ the left null space, $\mathbf v_{1..r}$ the row space, $\mathbf v_{r+1..n}$ the null space.\\
+Norms & $\|A\|_2=\sigma_1$; \ $\|A\|_F=\sqrt{\sum\sigma_i^2}$; \ nuclear norm $\|A\|_*=\sum\sigma_i$.\\
+Conditioning & $\kappa_2(A)=\sigma_1/\sigma_n$, the factor by which relative errors in $\bb$ can be amplified in $\x$.\\
+Pseudoinverse & $A^+=V\Sigma^+U\T$ with $\Sigma^+=\diag(1/\sigma_i)$ on the nonzero part. $\x=A^+\bb$ is the minimum-norm least-squares solution, and it is well defined even when $A$ is rank-deficient.\\
+Regularisation & Ridge regression shrinks along singular directions: $\bm\beta_\lambda=\sum_i\frac{\sigma_i}{\sigma_i^2+\lambda}(\mathbf u_i\T\mathbf y)\,\mathbf v_i$. Truncated SVD sets the small terms to zero.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Best low-rank approximation (Eckart--Young--Mirsky)}
+
+\begin{theorem}
+Truncating the SVD after $k$ terms, $A_k=\sum_{i=1}^k\sigma_i\mathbf u_i\mathbf v_i\T$, gives the \emph{best} rank-$k$ approximation in both the spectral and the Frobenius norm:
+\[
+\min_{\rank B\le k}\|A-B\|_2=\|A-A_k\|_2=\sigma_{k+1},\qquad
+\min_{\rank B\le k}\|A-B\|_F=\sqrt{\textstyle\sum_{i>k}\sigma_i^2}.
+\]
+\end{theorem}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/lowrank.pdf}
+\caption{Low-rank approximations of a synthetic $200\times200$ ``image''. A few singular values dominate. Rank~20 (storing $20\cdot(200+200+1)$ numbers instead of $40\,000$) already reproduces the image to 9\% relative Frobenius error. The remaining error lies in the thin diagonal stripe, which is inherently high-rank.}
+\label{fig:lowrank}
+\end{figure}
+
+This theorem underlies compression (Figure~\ref{fig:lowrank}), denoising, latent semantic analysis, and collaborative filtering (matrix completion).
+
+\paragraph{PCA is an SVD.} Centre the data matrix $X\in\R^{N\times d}$ (rows are samples) and write $X_c=U\Sigma V\T$. The columns of $V$ are the principal directions, $\sigma_i^2/(N-1)$ are the variances along them, and $U\Sigma$ holds the scores. Computing PCA this way avoids forming the covariance matrix $X_c\T X_c/(N-1)$, for the same conditioning reason as above.
+
+\subsection{Computing the SVD}
+\lstinputlisting[caption={SVD, condition number, pseudoinverse, Eckart--Young and PCA in NumPy.},label=lst:svd,captionpos=b]{../code/svd_demo.py}
+
+For large matrices where only the top-$k$ part is needed, use iterative methods (Lanczos, \texttt{scipy.sparse.linalg.svds}) or \emph{randomised} SVD (Halko--Martinsson--Tropp). The randomised method projects $A$ onto a random $k{+}p$-dimensional subspace and costs only about $O(mnk)$.
+
+%=====================================================================
+\needspace{10\baselineskip}
+\section{The big picture: is the SVD the most general?}\label{sec:bigpicture}
+
+\begin{keybox}[title=In one sentence]
+The SVD is the most \emph{general} of these factorizations, because it exists for every matrix and reveals everything. Cholesky is the most \emph{specialised}, because it applies only to SPD matrices and is the cheapest and simplest to use. In practice you choose the \emph{most specialised factorization your matrix admits}.
+\end{keybox}
+
+As you add assumptions, the other factorizations become special cases or close relatives of the SVD:
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw=navy,fill=softblue,rounded corners=3pt,align=center,font=\small,inner sep=5pt,minimum width=3.0cm},
+  >={Stealth[length=2mm]}, every edge quotes/.style={font=\scriptsize,auto}]
+\node[box] (svd) {\textbf{SVD}\\ any $m\times n$\\ $A=U\Sigma V\T$};
+\node[box,right=2.2cm of svd] (eig) {\textbf{Sym.\ eigen}\\ $A=A\T$\\ $A=V\Lambda V\T$};
+\node[box,right=2.2cm of eig] (chol) {\textbf{Cholesky}\\ SPD\\ $A=LL\T$};
+\draw[->] (svd) -- node[above,font=\scriptsize]{square,} node[below,font=\scriptsize]{symmetric} (eig);
+\draw[->] (eig) -- node[above,font=\scriptsize]{all} node[below,font=\scriptsize]{$\lambda_i>0$} (chol);
+\draw[<->,gray] ([yshift=-6mm]svd.south west) -- node[below,font=\scriptsize\itshape,text=gray]{fewer assumptions: more information, more cost \qquad\qquad more assumptions: cheaper, simpler factors} ([yshift=-6mm]chol.south east);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+\item \textbf{SVD $\to$ symmetric eigen.} If $A$ is symmetric, its singular values are $|\lambda_i|$. If $A$ is SPD, the SVD and the eigendecomposition \emph{coincide}: $U=V$ and $\Sigma=\Lambda$.
+\item \textbf{Eigen $\to$ Cholesky.} For SPD $A$, the eigendecomposition gives the symmetric square root $A^{1/2}$, and Cholesky gives the triangular one. They are linked by an orthogonal factor, $L=A^{1/2}Q$. Conversely, if $L=\tilde U S\tilde W\T$ is the SVD of the Cholesky factor, then $A=LL\T=\tilde US^2\tilde U\T$. The singular values of $L$ are therefore the square roots of the eigenvalues of $A$, and $\kappa(A)=\kappa(L)^2$.
+\item \textbf{SVD $\to$ polar decomposition.} $A=(UV\T)(V\Sigma V\T)$ splits any square matrix into an orthogonal factor times a symmetric positive semidefinite stretch, the matrix analogue of $z=e^{i\theta}r$.
+\item \textbf{QR and the SVD} solve the same least-squares problems. QR is cheaper. The SVD remains reliable even when $A$ is rank-deficient.
+\end{itemize}
+
+\begin{warnbox}[title=The price of generality]
+A full SVD costs about sixty times a Cholesky factorization (Section~\ref{sec:others}). It also destroys sparsity, which Cholesky can preserve (Section~\ref{sec:sparse}). Use the SVD when you need what only it provides (rank, conditioning, low-rank structure, rank-deficient least squares), and use Cholesky whenever you know the matrix is SPD.
+\end{warnbox}
+
+\begin{connbox}
+\LG:\ The SVD lists the principal axes of the image ellipse (Section~\ref{sec:svdellipse}). The ratio of its longest to its shortest axis is $\kappa$, which later sets the speed of CG (Section~\ref{sec:cg}).\\
+\LA:\ $\sigma_i^2$ are eigenvalues of the Gram matrix $A\T A$ (Interlude, next).\\
+\LP:\ Eckart--Young returns as PCA (Section~\ref{sec:pcaridge}), as the benchmark for pivoted Cholesky (Section~\ref{sec:pivchol}) and as tensor-network truncation (Section~\ref{sec:physics}).\\
+\LN:\ Over the integers the SVD's rotations are not allowed, and \emph{reduction} takes its place (Section~\ref{sec:forms}).
+\end{connbox}
+
+%=====================================================================
+\clearpage
+\partheading{Interlude}{Gram Matrices: From Any Matrix to an SPD Matrix}
+\phantomsection\label{pt:Int}\addcontentsline{toc}{part}{Interlude --- Gram Matrices}
+
+\section{Gram matrices}\label{sec:gram}
+
+Parts I and II worked with SPD matrices. Part III handled \emph{any} matrix. The Gram matrix is the bridge between the two, and Part IV builds on it.
+
+\subsection{Definition and the two basic facts}
+For any $A\in\R^{m\times n}$ with columns $\mathbf a_1,\dots,\mathbf a_n$, the \emph{Gram matrix} is
+\[
+G=A\T A\in\R^{n\times n},\qquad G_{ij}=\mathbf a_i\T\mathbf a_j .
+\]
+It records the lengths of the columns and the angles between them, and nothing else (Figure~\ref{fig:gramviews}, middle). For example, $\cos\angle(\mathbf a_i,\mathbf a_j)=G_{ij}/\sqrt{G_{ii}G_{jj}}$.
+
+\begin{keybox}[title=What is always true and what needs a condition]
+\textbf{Always symmetric:} $(A\T A)\T=A\T A$, whatever the shape of $A$.\\[2pt]
+\textbf{Always positive \emph{semi}definite:} $\x\T A\T A\x=\|A\x\|^2\ge0$.\\[2pt]
+\textbf{Positive definite only if} $A$ has linearly independent columns (full column rank): $\x\T A\T A\x=0$ exactly when $A\x=\mathbf 0$. A wide matrix ($m<n$) therefore never gives a PD Gram matrix, and nearly dependent columns give one that is PD on paper but singular in floating point.
+\end{keybox}
+
+\noindent The same holds for the ``other'' Gram matrix $AA\T\in\R^{m\times m}$, the Gram matrix of the rows, which is PD exactly when $A$ has full \emph{row} rank. Both have the same nonzero eigenvalues.
+
+\subsection{What the Gram matrix keeps and what it forgets}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/gram_views.pdf}
+\caption{Three views of the Gram matrix. Left: the shear $A=\left(\begin{smallmatrix}1&1\\0&1\end{smallmatrix}\right)$ has the double eigenvalue $1$ and a single eigendirection (red), yet it stretches the circle by $\sigma_1\approx1.618$ and $\sigma_2\approx0.618$. Middle: $G$ stores the lengths of the columns and the angles between them. Right: a rank-one $A$ flattens the circle to a segment, and $A\T A$ is singular with the same null space.}
+\label{fig:gramviews}
+\end{figure}
+
+A tempting belief is that $A\T A$ preserves the \emph{eigenvalues} of $A$. It does not. It preserves the \emph{singular values}, squared:
+\[
+A\T A=V\Sigma\T\Sigma V\T\quad\Longrightarrow\quad\lambda_i(A\T A)=\sigma_i(A)^2 .
+\]
+The shear in Figure~\ref{fig:gramviews} shows the difference. It has eigenvalues $1,1$, but $A\T A=\left(\begin{smallmatrix}1&1\\1&2\end{smallmatrix}\right)$ has eigenvalues $\tfrac{3\pm\sqrt5}2\approx2.618,\,0.382$. So $\sigma_{1,2}\approx1.618,\,0.618$, the golden ratio and its inverse. Eigenvalues and singular values agree ($\sigma_i=|\lambda_i|$) only for \emph{normal} matrices ($A\T A=AA\T$), such as symmetric or orthogonal ones.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}X X@{}}
+\toprule
+\textbf{Kept by $A\T A$} & \textbf{Forgotten}\\\midrule
+squared singular values $\sigma_i^2$; right singular vectors $\mathbf v_i$ & the eigenvalues and eigenvectors of $A$\\
+rank, null space ($\ker A\T A=\ker A$), row space & the left singular vectors $\mathbf u_i$ (the output rotation)\\
+lengths of and angles between the columns & the orientation (sign of $\det A$)\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent All of this follows from one identity: for every orthogonal $Q$, $(QA)\T(QA)=A\T A$. The Gram matrix is $A$ \emph{up to a rotation of its outputs}. It is the input-side counterpart of the statement $\mathcal S^n_{++}\cong GL(n)/O(n)$ in Section~\ref{sec:ellipsoids}.
+
+\subsection{Two Gram matrices, two ellipsoids}\label{sec:twoell}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/gram_two_ellipses.pdf}
+\caption{The shear again. Left pair: the ellipse $\x\T A\T A\x=1$ in the input space is exactly the set that $A$ maps onto the unit circle, with semi-axes $\mathbf v_i/\sigma_i$. Right pair: $A$ maps the unit circle onto the ellipse with covariance $AA\T$ in the output space, with semi-axes $\sigma_i\mathbf u_i$. The SVD connects the two sides: $A\mathbf v_i=\sigma_i\mathbf u_i$.}
+\label{fig:gramellipses}
+\end{figure}
+
+The two Gram matrices of $A$ describe two different ellipsoids, one on each side of the map (Figure~\ref{fig:gramellipses}), in the two forms of Section~\ref{sec:ellipsoids}:
+\begin{itemize}
+\item \textbf{Input side, precision form.} $\|A\x\|^2=\x\T(A\T A)\x$, so $A\T A$ is the \emph{metric} that $A$ induces on its input space. Its level set $\{\x:\x\T A\T A\x=1\}$ is the ellipsoid that $A$ maps onto the unit sphere. Directions that $A$ stretches (large $\sigma_i$) are short axes of this ellipsoid.
+\item \textbf{Output side, covariance form.} $A$ maps the unit ball onto $\{A\mathbf u:\|\mathbf u\|\le1\}$, whose covariance-form matrix is $AA\T$. This is the image ellipsoid of Section~\ref{sec:svd}, with semi-axes $\sigma_i\mathbf u_i$.
+\end{itemize}
+The same picture explains least squares: $\|X\bm\beta-\y\|^2$ has level sets shaped by $X\T X$, which is why the loss ellipses in Figure~\ref{fig:pcaridge} are long exactly where the data ellipse is thin.
+
+\subsection{Every PSD matrix is a Gram matrix}
+The converse also holds. If $S$ is PSD, then $S=LL\T$ (Cholesky, or $S^{1/2}S^{1/2}$ when $S$ is singular), so $S$ is the Gram matrix of the columns of $L\T$. Hence:
+\begin{keybox}
+\centering\textbf{PSD matrices = Gram matrices = covariance matrices = (possibly flat) ellipsoids.}
+\end{keybox}
+\noindent ``Gram'' is not a special subclass of PSD matrices. It names the PSD world when you look at \emph{where the matrix came from}: a data matrix, a feature map ($K_{ij}=\bm\phi(\x_i)\T\bm\phi(\x_j)$), or a generator $M$ of an ellipsoid. A PSD matrix that is singular is a \emph{flat} ellipsoid, squashed into a lower-dimensional subspace (Figure~\ref{fig:gramviews}, right).
+
+\subsection{Think with \texorpdfstring{$A\T A$}{A\textasciicircum T A}, compute with \texorpdfstring{$A$}{A}}
+In theory, everything about $A$'s singular values can be read off $A\T A$. In computation, forming $A\T A$ \emph{squares} the condition number, $\kappa(A\T A)=\kappa(A)^2$, and that can destroy the information you wanted. The classic example is the Läuchli matrix
+\[
+X=\begin{pmatrix}1&1\\\varepsilon&0\\0&\varepsilon\end{pmatrix},\qquad
+X\T X=\begin{pmatrix}1+\varepsilon^2&1\\1&1+\varepsilon^2\end{pmatrix}.
+\]
+For $\varepsilon=10^{-8}$, $X$ is perfectly usable ($\kappa(X)\approx1.4\cdot10^8$). But $1+\varepsilon^2$ rounds to exactly $1$ in double precision, so the computed $X\T X$ is the singular matrix $\left(\begin{smallmatrix}1&1\\1&1\end{smallmatrix}\right)$ and Cholesky fails. Householder QR applied to $X$ itself returns $R$ with $|r_{22}|\approx1.41\cdot10^{-8}=\sqrt2\,\varepsilon$, which is the correct Cholesky factor of the \emph{exact} $X\T X$ (Section~\ref{sec:qr}).
+
+\begin{warnbox}[title=The working rule]
+Use Gram matrices to \emph{reason}: proofs, geometry, kernels, the SVD. To \emph{compute}, work on $A$ directly with QR or the SVD whenever $A$ may be ill-conditioned. Form $A\T A$ only when $A$ is well-conditioned or when the Gram matrix is the object you actually have (kernel matrices, covariances).
+\end{warnbox}
+
+\lstinputlisting[caption={Gram matrices in code: symmetry and semidefiniteness, eigenvalues vs.\ singular values, invariance under $Q$, rank deficiency, and the Läuchli example.},label=lst:gram,captionpos=b]{../code/gram.py}
+
+\begin{connbox}
+\LA/\LG:\ $A\T A$ turns any matrix into an ellipse: inputs (precision form) and outputs (covariance form, Section~\ref{sec:twoell}).\\
+\LP:\ Every PSD matrix is a Gram matrix, so every covariance and every kernel matrix comes from some feature vectors (Section~\ref{sec:kernels}).\\
+\LN:\ Gram matrices of lattice bases are integer quadratic forms (Section~\ref{sec:forms}). Density matrices and overlap matrices in quantum theory are Gram matrices too (Section~\ref{sec:physics}).\\
+\LA:\ Rule to remember: think with $A\T A$, compute with $A$.
+\end{connbox}
+
+%=====================================================================
+\clearpage
+\partheading{Part IV}{The Geometry of SPD Matrices}
+\phantomsection\label{pt:IV}\addcontentsline{toc}{part}{Part IV --- The Geometry of SPD Matrices}
+\begin{center}
+\begin{minipage}{0.9\linewidth}\centering
+{\itshape\color{navy}``Let no one ignorant of geometry enter.''}\\[2pt]
+{\small\color{gray}\foreignlanguage{greek}{ἀγεωμέτρητος μηδεὶς εἰσίτω.}}\\[2pt]
+{\small --- said to have stood over Plato's Academy (legend)}
+\end{minipage}
+\end{center}
+\vspace{2pt}
+
+\begin{figure}[h]
+\centering\includegraphics[width=\linewidth]{fig/primer4.png}
+\caption{Part IV at a glance: an SPD matrix is an ellipsoid; covariances and precisions add in different situations; Gaussian conditioning is a Schur complement; PCA, ridge regression and kernels are statements about ellipsoids.}
+\end{figure}
+
+\noindent Parts I--III treated SPD matrices as objects to \emph{factor}, and the Interlude showed that every one of them is a Gram matrix. This part asks what they \emph{are}. The answer that runs through all of probabilistic machine learning is that an SPD matrix is an ellipsoid. Once you see it that way, covariances, Bayesian updates, PCA, ridge regression and kernels all become pictures you can draw.
+
+%-------------------------------------------------
+\section{Ellipsoids, covariances and precisions}\label{sec:ellipsoids}
+
+\subsection{One ellipsoid, two descriptions}
+Every centred ellipsoid in $\R^n$ is the image of the unit ball under some invertible $M$ (Section~\ref{sec:geometry}), and it can be written down in two dual ways.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l X X@{}}
+\toprule
+ & Generator form (covariance) & Constraint form (precision)\\\midrule
+Definition & $\{\,M\mathbf u:\|\mathbf u\|\le1\,\}$, \ \ $\Sigma=MM\T$ & $\{\,\x:\x\T A\x\le1\,\}$, \ \ $A=\Sigma^{-1}$\\
+Semi-axes & $\sqrt{\lambda_i(\Sigma)}$ along the eigenvectors of $\Sigma$ & $1/\sqrt{\lambda_i(A)}$: a large eigenvalue means a \emph{stiff}, short axis\\
+Gaussian view & covariance of $\x=M\mathbf u$ with $\mathbf u\sim\mathcal N(\mathbf 0,I)$ & quadratic form in the exponent of the density\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The matrix $\Sigma=MM\T$ does not depend on \emph{which} generator $M$ was used. Replacing $M$ by $MQ$ with $Q$ orthogonal gives the same $\Sigma$ and the same ellipsoid. This is the ``not the only square root'' observation of Section~\ref{sec:geometry}. The Cholesky factor is the canonical triangular choice.
+
+\paragraph{Volume and the log-determinant.} A linear map scales volumes by $|\det M|$, so
+\[
+\operatorname{vol}(\mathcal E)=\operatorname{vol}(B_2^n)\,\sqrt{\det\Sigma}=\operatorname{vol}(B_2^n)\prod_i\ell_{ii}.
+\]
+The term $\tfrac12\log\det\Sigma=\sum_i\log\ell_{ii}$ in every Gaussian log-likelihood is therefore the log-\emph{volume} of the uncertainty ellipsoid. It is the penalty a model pays for being vague, and the Cholesky diagonal computes it for free.
+
+\subsection{Congruence: how ellipsoids transform}
+If $\x$ has covariance $\Sigma$, then $M\x$ has covariance $M\Sigma M\T$. This \emph{congruence} action is the natural way linear maps act on SPD matrices, and it keeps them SPD. It is \emph{transitive}: every SPD matrix can be reached from the identity, because $\Sigma=LIL\T$. The matrices that fix the identity are exactly the orthogonal ones ($QIQ\T=I$). Hence
+\[
+\mathcal S^n_{++}\;\cong\;GL(n)/O(n):
+\]
+an ellipsoid is ``an invertible matrix, up to a rotation of its input''. Two consequences are worth keeping in mind.
+\begin{itemize}
+\item \textbf{Composition is congruence, not multiplication.} Applying $M$ to the ellipsoid of $\Sigma_E$ gives $M\Sigma_EM\T$. Products of two SPD matrices are in general not even symmetric. For example, $\left(\begin{smallmatrix}2&0\\0&1\end{smallmatrix}\right)\left(\begin{smallmatrix}1&1\\1&2\end{smallmatrix}\right)=\left(\begin{smallmatrix}2&2\\1&2\end{smallmatrix}\right)$. So SPD matrices do not form a group under multiplication.
+\item \textbf{Sums stay SPD.} $\mathcal S^n_{++}$ is a convex cone: if $A,B\succ0$ and $\alpha,\beta>0$, then $\alpha A+\beta B\succ0$. The interesting question is \emph{which} matrices to add.
+\end{itemize}
+
+\subsection{Where do matrices add?}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.95\linewidth]{fig/cov_prec.pdf}
+\caption{Left: adding covariances gives a \emph{larger} ellipsoid, the distribution of the sum of two independent vectors. Right: adding precisions gives an ellipsoid (solid orange) that lies inside the true intersection $E_1\cap E_2$ (shaded). Scaled by $\sqrt2$ (dashed), it contains the intersection.}
+\label{fig:covprec}
+\end{figure}
+
+\begin{keybox}[title=Rule of thumb]
+\textbf{Covariances add when uncertainties accumulate.} If $\x_1\perp\x_2$, then $\operatorname{Cov}(\x_1+\x_2)=\Sigma_1+\Sigma_2$. Examples are noise added to a signal ($K+\sigma^2I$) and the sum of two independent Gaussian processes, which has kernel $k_1+k_2$.\\[2pt]
+\textbf{Precisions add when information accumulates.} Multiplying Gaussian densities adds the quadratic forms in their exponents. Examples are Bayesian updates (Section~\ref{sec:bayes}) and combining independent measurements.
+\end{keybox}
+
+Adding precisions is sometimes described as ``intersecting the constraint ellipsoids''. That is only approximately true. If $\y\T(A_1+A_2)\y\le1$, then both $\y\T A_1\y\le1$ and $\y\T A_2\y\le1$, so this ellipsoid lies \emph{inside} $E_1\cap E_2$. Conversely, every $\y\in E_1\cap E_2$ satisfies $\y\T(A_1+A_2)\y\le2$. Hence
+\[
+\{\y\T(A_1{+}A_2)\y\le1\}\;\subseteq\;E_1\cap E_2\;\subseteq\;\{\y\T(A_1{+}A_2)\y\le2\}.
+\]
+The intersection itself is generally not an ellipsoid (Figure~\ref{fig:covprec}, right).
+
+%-------------------------------------------------
+\section{Gaussians: Bayesian updates and conditioning}\label{sec:bayes}
+
+\subsection{The linear-Gaussian update}
+Take a prior $\x\sim\mathcal N(\mathbf m_0,\Sigma_0)$ and a linear observation $\y=H\x+\bm\varepsilon$ with $\bm\varepsilon\sim\mathcal N(\mathbf 0,R)$. The posterior is Gaussian, with
+\[
+\underbrace{\Sigma_{\text{post}}^{-1}=\Sigma_0^{-1}+H\T R^{-1}H}_{\text{precisions add}},\qquad
+\mathbf m_{\text{post}}=\Sigma_{\text{post}}\bigl(\Sigma_0^{-1}\mathbf m_0+H\T R^{-1}\y\bigr).
+\]
+The data contribute the precision $H\T R^{-1}H$. This matrix is only \emph{positive semidefinite} when we observe fewer quantities than unknowns, so the information is added only in the observed directions. The equivalent covariance form is the Kalman update $\Sigma_{\text{post}}=\Sigma_0-G H\Sigma_0$ with gain $G=\Sigma_0H\T(H\Sigma_0H\T+R)^{-1}$.
+
+\begin{figure}[ht]
+\centering
+\begin{minipage}{0.42\linewidth}\centering\includegraphics[width=\linewidth]{fig/bayes.pdf}\end{minipage}\hfill
+\begin{minipage}{0.55\linewidth}
+\textbf{Worked example.} Prior $\mathcal N\!\left(\mathbf 0,\left(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right)\right)$. Observe $x_1$ with unit noise ($H=(1\;0)$, $R=1$) and get $y=3$.
+\[
+\Sigma_{\text{post}}^{-1}=\tfrac13\!\begin{pmatrix}2&-1\\-1&2\end{pmatrix}+\begin{pmatrix}1&0\\0&0\end{pmatrix}=\tfrac13\!\begin{pmatrix}5&-1\\-1&2\end{pmatrix},
+\]
+\[
+\Sigma_{\text{post}}=\tfrac13\!\begin{pmatrix}2&1\\1&5\end{pmatrix},\qquad \mathbf m_{\text{post}}=\begin{pmatrix}2\\1\end{pmatrix}.
+\]
+The ellipse shrinks along $x_1$ (variance $2\to\tfrac23$). Because the prior correlates the two coordinates, $x_2$ also moves (mean $0\to1$) and shrinks ($2\to\tfrac53$), even though it was never observed.
+\end{minipage}
+\caption{Prior (grey) and posterior (blue) 1- and 2-standard-deviation ellipses for the worked example. The orange band is the observation $y=3\pm1$.}
+\label{fig:bayes}
+\end{figure}
+
+\subsection{Conditioning is a Schur complement, and therefore a Cholesky step}
+Partition a joint Gaussian as $(\x_b,\x_a)$ with covariance $\left(\begin{smallmatrix}\Sigma_{bb}&\Sigma_{ba}\\\Sigma_{ab}&\Sigma_{aa}\end{smallmatrix}\right)$. Then
+\[
+\x_a\mid\x_b\;\sim\;\mathcal N\!\bigl(\bm\mu_a+\Sigma_{ab}\Sigma_{bb}^{-1}(\x_b-\bm\mu_b),\;\Sigma_{aa}-\Sigma_{ab}\Sigma_{bb}^{-1}\Sigma_{ba}\bigr).
+\]
+The conditional covariance is the \emph{Schur complement} of $\Sigma_{bb}$. This is exactly the matrix that the right-looking Cholesky algorithm of Section~\ref{sec:existence} produces after eliminating the $b$-block. So Cholesky has a probabilistic reading. Factoring $\Sigma$ in the order $x_1,x_2,\dots,x_n$ conditions on the variables one at a time, and
+\[
+\ell_{kk}^2=\operatorname{Var}(x_k\mid x_1,\dots,x_{k-1}).
+\]
+The diagonal of $L$ holds the conditional standard deviations. A pivot failure means some variable is (numerically) a linear function of the earlier ones. In the running example, $\ell_{22}^2=1$ is the variance of $x_2$ given $x_1$, down from $a_{22}=37$.
+
+\paragraph{Shadow and slice.} Geometrically, the marginal covariance $\Sigma_{aa}$ is the \emph{shadow} of the ellipsoid on the $\x_a$-coordinates (a projection), while the Schur complement $S=\Sigma_{aa}-\Sigma_{ab}\Sigma_{bb}^{-1}\Sigma_{ba}$ is the \emph{slice} through its centre at fixed $\x_b$: setting $\x_b=0$ in $\x\T\Sigma^{-1}\x=1$ leaves $\x_a\T(\Sigma^{-1})_{aa}\x_a=1$, and $(\Sigma^{-1})_{aa}=S^{-1}$. Observing $\x_b$ moves the slice along the regression line but does not change its width (Figure~\ref{fig:shadowslice}). Since $\Sigma_{ab}\Sigma_{bb}^{-1}\Sigma_{ba}\succeq0$, the slice never exceeds the shadow ($S\preceq\Sigma_{aa}$): conditioning never increases uncertainty. PCA, in the next section, chooses the best shadow.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.92\linewidth]{fig/shadow_slice.pdf}
+\caption{Marginal versus conditional for $\Sigma=\left(\begin{smallmatrix}4&3\\3&4\end{smallmatrix}\right)$. Left: the shadow of the 1-sd ellipse on the $x_a$-axis has half-width $\sqrt{\Sigma_{aa}}=2$; the central slice has half-width $\sqrt S=\sqrt{1.75}\approx1.32$; given $x_b=1.6$ the slice keeps that width and is centred on the regression line at $x_a=1.2$. Right: the corresponding marginal and conditional densities.}
+\label{fig:shadowslice}
+\end{figure}
+
+\begin{keybox}[title={Three things named Schur}]
+Issai Schur's name appears three times in this guide, for three different things.
+\begin{itemize}[nosep,leftmargin=*]
+\item \textbf{Schur complement} $S=A_{22}-A_{21}A_{11}^{-1}A_{12}$: a block-elimination formula, not a factorization. It drives the Cholesky existence proof (Section~\ref{sec:existence}), Gaussian conditioning (this section), the GP posterior (Section~\ref{sec:gp}) and $\det A=\det A_{11}\det S$, the chain rule of entropy (Section~\ref{sec:info}).
+\item \textbf{Schur decomposition} $A=QTQ^*$: a genuine decomposition of a general square matrix, with $Q$ unitary and $T$ triangular, used to compute eigenvalues (Section~\ref{sec:eig}).
+\item \textbf{Schur product theorem}: the entrywise product of PSD matrices is PSD, which is why products of kernels are kernels (Section~\ref{sec:kernels}).
+\end{itemize}
+\end{keybox}
+
+%-------------------------------------------------
+\epigraphsection
+\section{PCA and ridge regression on the data ellipse}\label{sec:pcaridge}
+\begin{center}
+\begin{minipage}{0.9\linewidth}\centering
+{\itshape\color{navy}``\dots the truth would be literally nothing but the shadows of the images.''}\\[2pt]
+{\small\color{gray}\foreignlanguage{greek}{οὐκ ἂν ἄλλο τι νομίζοιεν τὸ ἀληθὲς ἢ τὰς τῶν σκευαστῶν σκιάς.}}\\[2pt]
+{\small --- Plato, \emph{Republic} (the allegory of the cave)}
+\end{minipage}
+\end{center}
+\vspace{2pt}
+\noindent A projection is a shadow: PCA keeps the shadow that preserves the most.
+
+
+Let $X\in\R^{N\times d}$ be a centred data matrix with thin SVD $X=UDV\T$, where $D=\diag(\sigma_1,\dots,\sigma_d)$. (We write $D$ here because $\Sigma$ already denotes a covariance.) The sample covariance $X\T X/N=V(D^2/N)V\T$ describes the \emph{data ellipse}: its axes are the right singular vectors $\mathbf v_i$, with lengths $\sigma_i/\sqrt N$. PCA and ridge regression are two ways of using this ellipse (Figure~\ref{fig:pcaridge}).
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.95\linewidth]{fig/pca_ridge.pdf}
+\caption{Left: PCA projects each point (orange segments) onto the longest axis $\mathbf v_1$. Right: contours of the least-squares loss in coefficient space are ellipses whose \emph{long} axes point along the \emph{short} data axis $\mathbf v_2$ (dashed green), where the data say little. As $\lambda$ grows, the ridge path (blue) first collapses along that poorly determined direction, then shrinks towards $\mathbf 0$.}
+\label{fig:pcaridge}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{PCA} keeps the coordinates along the $k$ longest axes, $\x\mapsto V_k\T\x$, and discards the rest. By Eckart--Young (Section~\ref{sec:svd}), this is the best rank-$k$ summary of the data.
+\item \textbf{Ridge regression} writes the least-squares solution in the same basis:
+\[
+\bm\beta_{\text{OLS}}=\sum_i\frac{\mathbf u_i\T\y}{\sigma_i}\,\mathbf v_i,\qquad
+\bm\beta_\lambda=\sum_i\underbrace{\frac{\sigma_i^2}{\sigma_i^2+\lambda}}_{\text{filter factor}}\frac{\mathbf u_i\T\y}{\sigma_i}\,\mathbf v_i.
+\]
+The coefficient along a long axis ($\sigma_i^2\gg\lambda$) is nearly untouched. Along a short axis ($\sigma_i^2\ll\lambda$), where dividing by a small $\sigma_i$ would amplify noise, it is shrunk almost to zero. Ridge regression does not shrink the data ellipse itself. It shrinks the \emph{coefficients} along the directions where that ellipse is thin.
+\item \textbf{One family.} Principal-component regression uses the hard filter (factor $1$ for $i\le k$, $0$ otherwise), and ridge uses a smooth one. Both are spectral filters on the SVD. Bayesian linear regression with prior $\bm\beta\sim\mathcal N(\mathbf 0,\tfrac{\sigma^2}{\lambda}I)$ gives the ridge solution as its posterior mean, which is again a case of precisions adding: $X\T X+\lambda I$.
+\end{itemize}
+
+%-------------------------------------------------
+\section{Kernels and the Schur product theorem}\label{sec:kernels}
+
+A kernel $k(\x,\x')$ is valid when every kernel matrix $K_{ij}=k(\x_i,\x_j)$ is positive semidefinite. Each such $K$ can be read in two ways. It is a covariance matrix: $K_{ij}=\operatorname{Cov}(f(\x_i),f(\x_j))$ for a Gaussian process $f$ (the probabilistic view, Section~\ref{sec:gp}). And it is a Gram matrix (Interlude): there is a \emph{feature map} $\bm\phi$ into some inner-product space with $k(\x,\x')=\langle\bm\phi(\x),\bm\phi(\x')\rangle$, so $K_{ij}=\langle\bm\phi(\x_i),\bm\phi(\x_j)\rangle$ (the feature view).
+
+\paragraph{What ``RKHS'' means.} The feature space can always be chosen canonically. Take the functions $k(\x,\cdot)$ as features, form all finite combinations $f=\sum_i c_i\,k(\x_i,\cdot)$, define the inner product by $\langle k(\x,\cdot),k(\x',\cdot)\rangle=k(\x,\x')$, and complete. The result is the \emph{reproducing kernel Hilbert space} (RKHS) $\mathcal H_k$ of $k$ (Moore--Aronszajn theorem). ``Reproducing'' refers to the identity $f(\x)=\langle f,k(\x,\cdot)\rangle$: evaluating a function is an inner product with the kernel. Its squared norm is $\|f\|_{\mathcal H}^2=\mathbf c\T K\mathbf c$, and its values at the data points are $\mathbf v=K\mathbf c$. So the functions in the unit ball of $\mathcal H_k$ (with combinations from the $n$ data points) take exactly the values $\mathbf v\T K^{-1}\mathbf v\le1$: the covariance ellipsoid of the GP again (for $K$ positive definite). Two examples: for $k(\x,\x')=(\x\T\x')^2$ in $\R^2$ the features are explicit, $\bm\phi(\x)=(x_1^2,\sqrt2\,x_1x_2,x_2^2)$; for the RBF kernel the feature space is infinite-dimensional, yet every computation only needs the $n\times n$ matrix $K$ (the ``kernel trick''). Kernel ridge regression and the GP posterior mean are the same function: the RKHS element $\sum_i c_i k(\x_i,\cdot)$ with $\mathbf c=(K+\sigma^2I)^{-1}\y$.
+
+Two closure rules let you build new kernels from old ones:
+\begin{itemize}
+\item \textbf{Sums:} $k_1+k_2$ is valid because PSD matrices form a cone. This is covariance addition: the sum of two independent GPs.
+\item \textbf{Products:} $k_1k_2$ is valid because of the following theorem. Its kernel matrix is the element-wise (Hadamard) product $K_1\circ K_2$.
+\end{itemize}
+
+\begin{theorem}[Schur product theorem]
+If $A,B\in\R^{n\times n}$ are positive semidefinite, then so is $A\circ B$, where $(A\circ B)_{ij}=a_{ij}b_{ij}$.
+\end{theorem}
+\noindent\emph{Proof.} Write both matrices as sums of rank-one terms, for instance from their eigendecompositions: $A=\sum_k\mathbf a_k\mathbf a_k\T$ and $B=\sum_l\mathbf b_l\mathbf b_l\T$. The Hadamard product is bilinear, and for rank-one matrices
+$(\mathbf a\mathbf a\T)\circ(\mathbf b\mathbf b\T)=(\mathbf a\circ\mathbf b)(\mathbf a\circ\mathbf b)\T$, because the $(i,j)$ entry of both sides is $a_ia_jb_ib_j$. Hence
+\[
+A\circ B=\sum_{k,l}(\mathbf a_k\circ\mathbf b_l)(\mathbf a_k\circ\mathbf b_l)\T,
+\]
+a sum of PSD rank-one matrices, and therefore PSD.\hfill$\square$
+
+\smallskip
+\noindent In feature-space terms, if $k_1$ has features $\bm\phi(\x)$ and $k_2$ has features $\bm\psi(\x)$, then $k_1k_2$ has the tensor-product features $\bm\phi(\x)\otimes\bm\psi(\x)$. The theorem has several useful consequences:
+\begin{itemize}
+\item $(c+\x\T\x')^p$ with $c\ge0$ (polynomial kernels) is valid. So is $\exp\bigl(k(\x,\x')\bigr)=\sum_p k^p/p!$, since limits of PSD matrices stay PSD.
+\item The RBF kernel is valid: $e^{-\frac12\|\x-\x'\|^2}=e^{-\frac12\|\x\|^2}\,e^{\x\T\x'}\,e^{-\frac12\|\x'\|^2}$. The outer factors form a rank-one PSD matrix $\mathbf f\mathbf f\T$, and the middle factor is the exponential of a linear kernel. The same argument covers the anisotropic version $\exp\bigl(-\tfrac12(\x-\x')\T A(\x-\x')\bigr)$ with $A$ SPD, whose level sets are the local ``similarity ellipsoids'' of the kernel.
+\end{itemize}
+
+\lstinputlisting[caption={Part IV in code: semi-axes, log-volume, a Bayesian update in precision and covariance form, conditioning as a Cholesky step, and a numerical check of the Schur product theorem.},label=lst:spdgeom,captionpos=b]{../code/spd_geometry.py}
+
+\begin{connbox}
+\LG/\LP:\ Covariance and precision are two descriptions of one ellipse. Covariances add when uncertainty accumulates, and precisions add when information does.\\
+\LA/\LP:\ Conditioning is a Schur complement, i.e.\ one Cholesky step (back to Section~\ref{sec:existence}). The log-determinant is the log-volume (back to Section~\ref{sec:numerics}).\\
+\LG:\ PCA and ridge regression read the data ellipse. Kernels build ellipses from pieces.\\
+Next: Part~V asks how far apart two ellipses are, and Part~VI how to compute with huge ones.
+\end{connbox}
+
+%=====================================================================
+\clearpage
+\partheading{Part V}{Riemannian Geometry of the SPD Cone {\normalsize\mdseries(advanced)}}
+\phantomsection\label{pt:V}\addcontentsline{toc}{part}{Part V --- Riemannian Geometry of the SPD Cone (advanced)}
+
+\begin{figure}[h]
+\centering\includegraphics[width=\linewidth]{fig/primer5.png}
+\caption{Part V at a glance: the SPD matrices form an open cone whose boundary consists of singular matrices; the Fisher metric makes that boundary infinitely far away; geodesics interpolate ellipsoids without swelling; and natural gradient descent follows this geometry.}
+\end{figure}
+
+\noindent The SPD matrices form an open convex cone $\mathcal S^n_{++}$ inside the vector space $\mathcal S^n$ of symmetric matrices. Treating it as flat (Euclidean distances, straight-line averages, plain gradient steps) ignores two facts. First, the boundary of singular matrices is close by in the Euclidean sense: a single step can leave the cone. Second, straight-line averages ``swell'' ellipsoids. This part equips the cone with the geometry that statistics itself suggests. It is optional reading and assumes Parts~I--IV.
+
+%-------------------------------------------------
+\section{The Fisher metric on SPD matrices}\label{sec:fisher}
+
+\subsection{Derivation}
+Because $\mathcal S^n_{++}$ is an open subset of $\mathcal S^n$, a tangent vector at $\Sigma$ is simply a symmetric matrix $V$. Consider the zero-mean Gaussian family $p(\x\mid\Sigma)=\mathcal N(\mathbf 0,\Sigma)$ with log-likelihood
+\[
+\ell(\Sigma)=-\tfrac n2\log2\pi-\tfrac12\log\det\Sigma-\tfrac12\operatorname{tr}(\Sigma^{-1}\x\x\T).
+\]
+Using $d\log\det\Sigma=\operatorname{tr}(\Sigma^{-1}d\Sigma)$ and $d(\Sigma^{-1})=-\Sigma^{-1}(d\Sigma)\Sigma^{-1}$, the directional derivatives are
+\begin{align*}
+D_V\ell&=-\tfrac12\operatorname{tr}(\Sigma^{-1}V)+\tfrac12\operatorname{tr}(\Sigma^{-1}V\Sigma^{-1}\x\x\T),\\
+D_WD_V\ell&=\tfrac12\operatorname{tr}(\Sigma^{-1}W\Sigma^{-1}V)-\tfrac12\operatorname{tr}\bigl((\Sigma^{-1}W\Sigma^{-1}V\Sigma^{-1}+\Sigma^{-1}V\Sigma^{-1}W\Sigma^{-1})\x\x\T\bigr).
+\end{align*}
+Both terms of $D_V\ell$ depend on $\Sigma$ and contribute one term each. Taking $-\mathbb E[\cdot]$ with $\mathbb E[\x\x\T]=\Sigma$ gives $-\tfrac12 t+\tfrac12(t+t)$ with $t=\operatorname{tr}(\Sigma^{-1}V\Sigma^{-1}W)$. This is the \textbf{Fisher information metric}:
+\begin{keybox}
+\vspace{-6pt}
+\[
+g_\Sigma(V,W)=\tfrac12\operatorname{tr}\bigl(\Sigma^{-1}V\,\Sigma^{-1}W\bigr).
+\]
+\vspace{-14pt}
+\end{keybox}
+\noindent Differential geometers usually drop the factor $\tfrac12$ and call this the \emph{affine-invariant metric}. We keep the factor so that $g$ is exactly the Fisher information.
+
+\subsection{Affine invariance: measure after whitening}
+Under congruence $\Sigma\mapsto M\Sigma M\T$, tangent vectors move the same way, $V\mapsto MVM\T$, and all factors of $M$ cancel inside the trace:
+$g_{M\Sigma M\T}(MVM\T,MWM\T)=g_\Sigma(V,W)$. Choosing $M=L^{-1}$, where $\Sigma=LL\T$, moves $\Sigma$ to $I$. So
+\[
+g_\Sigma(V,W)=\tfrac12\bigl\langle L^{-1}VL^{-\top},\,L^{-1}WL^{-\top}\bigr\rangle_F .
+\]
+To measure a change of covariance, \emph{whiten first} and then use the ordinary Frobenius inner product. Any square root works here: the symmetric $\Sigma^{1/2}$ found in the literature or the cheaper Cholesky factor $L$, because the two differ by an orthogonal factor that the Frobenius product ignores. The metric is also invariant under inversion ($\Sigma\mapsto\Sigma^{-1}$), so covariance and precision parametrizations are geometrically equivalent.
+
+%-------------------------------------------------
+\section{Geodesics, the geometric mean and the distance}\label{sec:geodesics}
+
+\subsection{Geodesics}
+Minimising the energy $\tfrac14\int_0^1\operatorname{tr}(\gamma^{-1}\dot\gamma\gamma^{-1}\dot\gamma)\,dt$ gives the geodesic equation $\ddot\gamma=\dot\gamma\,\gamma^{-1}\dot\gamma$. From the identity with initial velocity $X\in\mathcal S^n$, the solution is $\gamma(t)=\exp(tX)$: substituting gives $X^2e^{tX}=Xe^{tX}e^{-tX}Xe^{tX}$, which holds. Congruences are isometries, so they map geodesics to geodesics. To connect $\Sigma_1=LL\T$ to $\Sigma_2$, whiten with $L^{-1}$, follow $\exp(t\log W)=W^t$ with $W=L^{-1}\Sigma_2L^{-\top}$, and map back:
+\begin{keybox}
+\vspace{-6pt}
+\[
+\gamma(t)=L\,\bigl(L^{-1}\Sigma_2L^{-\top}\bigr)^{t}\,L\T
+=\Sigma_1^{1/2}\bigl(\Sigma_1^{-1/2}\Sigma_2\Sigma_1^{-1/2}\bigr)^{t}\Sigma_1^{1/2}.
+\]
+\vspace{-14pt}
+\end{keybox}
+\noindent Both forms give the same curve. The Cholesky form needs one factorization and one symmetric eigendecomposition, which are exactly the tools of Parts I and II. The same reasoning gives the exponential map $\operatorname{Exp}_\Sigma(\Xi)=L\exp(L^{-1}\Xi L^{-\top})L\T$, used below.
+
+\subsection{The geometric mean and the swelling effect}
+The midpoint $\Sigma_1\#\Sigma_2=\gamma(\tfrac12)$ is the \emph{Riemannian geometric mean}. Along the geodesic, $\det\gamma(t)=(\det\Sigma_1)^{1-t}(\det\Sigma_2)^{t}$, so the midpoint has $\det=\sqrt{\det\Sigma_1\det\Sigma_2}$. The Euclidean mean $\tfrac12(\Sigma_1+\Sigma_2)$ instead has a determinant at least this large, because $\log\det$ is concave. Its ellipsoid \emph{swells}. For two equally elongated ellipses at nearly right angles (Figure~\ref{fig:swelling}), the Euclidean midpoint has about $4.4$ times the determinant of either endpoint. Diffusion-tensor imaging popularised this geometry for exactly this reason: Euclidean averaging of tensors invents isotropic diffusion that is not there.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/swelling.pdf}
+\caption{Interpolating $\Sigma_1=\diag(4,\tfrac14)$ and a rotated copy $\Sigma_2$. Top: the straight line $(1-t)\Sigma_1+t\Sigma_2$ inflates the ellipse. Bottom: the geodesic rotates it while keeping $\det\gamma(t)=1$. Right: the determinant along both paths.}
+\label{fig:swelling}
+\end{figure}
+
+\subsection{The distance}
+A geodesic has constant speed, so its length is the norm of its initial velocity $X=\log W$, measured at $I$:
+\[
+d(\Sigma_1,\Sigma_2)=\sqrt{\tfrac12\operatorname{tr}(X^2)}=\sqrt{\tfrac12\textstyle\sum_{i}(\log\lambda_i)^2},
+\]
+where $\lambda_i$ are the eigenvalues of $L^{-1}\Sigma_2L^{-\top}$. These are the same as the eigenvalues of $\Sigma_1^{-1}\Sigma_2$, i.e.\ the solutions of the generalized eigenproblem $\Sigma_2\mathbf v=\lambda\Sigma_1\mathbf v$. That is how \texttt{scipy.linalg.eigh(S2, S1)} solves it internally: by a Cholesky factorization of $\Sigma_1$.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l X@{}}
+\toprule
+Complete & As any $\lambda_i\to0$ or $\infty$, $d\to\infty$. Singular matrices lie infinitely far away, so no geodesic ever leaves the cone.\\
+Invariances & $d(M\Sigma_1M\T,M\Sigma_2M\T)=d(\Sigma_1,\Sigma_2)$ for every invertible $M$. In particular $d(c\Sigma_1,c\Sigma_2)=d(\Sigma_1,\Sigma_2)$, and $d(\Sigma_1^{-1},\Sigma_2^{-1})=d(\Sigma_1,\Sigma_2)$.\\
+Curvature & Non-positive sectional curvature, so geodesics and geometric means (also of many matrices, the \emph{Karcher mean}) are unique.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+%-------------------------------------------------
+\section{Natural gradient descent on covariance matrices}\label{sec:ngd}
+
+\subsection{The natural gradient}
+Let $\mathcal L(\Sigma)$ be a loss and $G_E=\operatorname{sym}(\nabla_\Sigma\mathcal L)$ its Euclidean gradient restricted to symmetric directions, so $D_V\mathcal L=\operatorname{tr}(G_EV)$. The \emph{natural} (Riemannian) gradient $\widetilde\nabla\mathcal L$ is the tangent vector that represents the same derivative in the Fisher metric:
+\[
+g_\Sigma(\widetilde\nabla\mathcal L,V)=\operatorname{tr}(G_EV)\ \ \forall V
+\quad\Longrightarrow\quad
+\tfrac12\Sigma^{-1}\widetilde\nabla\mathcal L\,\Sigma^{-1}=G_E
+\quad\Longrightarrow\quad
+\boxed{\widetilde\nabla\mathcal L=2\,\Sigma\,G_E\,\Sigma.}
+\]
+(The factor $2$ disappears if the metric is used without its $\tfrac12$. In practice it is absorbed into the step size.) In the precision parametrization $K=\Sigma^{-1}$, the same sandwich appears: $\widetilde\nabla_K\mathcal L=2K\operatorname{sym}(\nabla_K\mathcal L)K$.
+
+\subsection{Two ways to take a step}
+\begin{itemize}
+\item \textbf{Additive (retraction):} $\Sigma_{t+1}=\Sigma_t-\eta\,\widetilde\nabla\mathcal L$. This is cheap, but for a general loss no step size guarantees that $\Sigma_{t+1}$ stays SPD.
+\item \textbf{Geodesic (exponential map):} $\Sigma_{t+1}=\operatorname{Exp}_{\Sigma_t}(-\eta\widetilde\nabla\mathcal L)=L\exp\bigl(-2\eta\,L\T G_EL\bigr)L\T$ with $\Sigma_t=LL\T$. The exponential of a symmetric matrix is SPD, so the iterate stays in the cone for \emph{every} $\eta>0$. This guarantees the iterate stays SPD, but not that the method converges: a too-large $\eta$ can still overshoot.
+\end{itemize}
+Both updates are affine-equivariant. If the data are transformed by $M$, the iterates transform by $\Sigma\mapsto M\Sigma M\T$, because the natural-gradient direction itself is equivariant. The real difference between the two updates is whether they are guaranteed to stay in the cone.
+
+\subsection{Worked example: fitting a Gaussian}
+For the zero-mean Gaussian negative log-likelihood with sample covariance $\hat S$,
+\[
+\mathcal L(\Sigma)=\tfrac12\log\det\Sigma+\tfrac12\operatorname{tr}(\Sigma^{-1}\hat S),\qquad
+G_E=\tfrac12\Sigma^{-1}(\Sigma-\hat S)\Sigma^{-1},\qquad
+\widetilde\nabla\mathcal L=\Sigma-\hat S .
+\]
+\begin{itemize}
+\item \textbf{Euclidean GD is limited by $\kappa(\hat S)^2$.} At the optimum, the Hessian is the quadratic form $V\mapsto\tfrac12\operatorname{tr}(\hat S^{-1}V\hat S^{-1}V)$. Its eigenvalues range from $1/(2s_{\max}^2)$ to $1/(2s_{\min}^2)$, where $s$ are the eigenvalues of $\hat S$. Stability needs $\eta<4s_{\min}^2$, while progress along the long axis proceeds at rate $1-\eta/(2s_{\max}^2)$. For $\hat S$ with eigenvalues $4$ and $0.04$ (Figure~\ref{fig:ngd}), $\eta=0.005$ is stable but needs tens of thousands of iterations. With $\eta=0.05$, the iterate leaves the cone after 23 steps.
+\item \textbf{The additive natural step} gives $\Sigma_{t+1}=(1-\eta)\Sigma_t+\eta\hat S$, a convex combination. For $\eta\in(0,1]$ it stays SPD \emph{in this example} (provided $\hat S\succ0$, i.e.\ $N\ge n$), and for $\eta=1$ it reaches $\hat S$ in one step. This is not a general property of natural gradients. For exponential families the Fisher matrix equals the expected Hessian, so the natural step here is Fisher scoring, a Newton-type method, applied to a loss on which it happens to be exact.
+\item \textbf{The geodesic step} with $\eta=1$ does \emph{not} land on $\hat S$. In whitened coordinates each eigenvalue $m$ of $L^{-1}\hat SL^{-\top}$ is mapped to $m\,e^{1-m}$. That map has fixed point $1$ with zero derivative, so convergence is \emph{quadratic}: it reaches machine precision in about eight steps.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.8\linewidth]{fig/ngd.pdf}
+\caption{Fitting $\Sigma$ to $\hat S$ with $\kappa(\hat S)=100$, starting from $I$. The vertical axis is the Riemannian distance to the optimum. Euclidean gradient descent barely moves. Natural gradient descent converges linearly ($\eta=0.5$), quadratically (geodesic, $\eta=1$), or in one step (additive, $\eta=1$, Fisher scoring).}
+\label{fig:ngd}
+\end{figure}
+
+\subsection{Summary}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Method} & \textbf{Direction} & \textbf{Conditioning} & \textbf{Stays SPD?}\\\midrule
+Euclidean GD & $-G_E$ & depends on $\kappa(\Sigma)^2$; not affine-invariant & only for small enough $\eta$\\
+Natural GD, additive & $-2\Sigma G_E\Sigma$ & affine-invariant & not guaranteed in general (for the Gaussian MLE: yes, for $\eta\le1$)\\
+Natural GD, geodesic & $\operatorname{Exp}_\Sigma(-2\eta\Sigma G_E\Sigma)$ & affine-invariant & always\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\lstinputlisting[caption={Part V in code. Every square root is a Cholesky factor: distance, geodesic and natural-gradient steps.},label=lst:riemann,captionpos=b]{../code/spd_riemann.py}
+
+
+
+\begin{connbox}
+\LG:\ ``Whiten, then measure'' (Section~\ref{sec:fisher}) is the whitening of Section~\ref{sec:geometry} promoted to a geometry, and every square root in it can be a Cholesky factor.\\
+\LA:\ Geodesics and distances need only Cholesky and the symmetric eigendecomposition (Parts~I--II).\\
+\LP:\ The Fisher metric is the expected Hessian, so natural gradient on a Gaussian is Fisher scoring.\\
+\LG:\ The same mathematics with an indefinite metric is general relativity (Section~\ref{sec:physics}), and its quantum version is the Bures metric.
+\end{connbox}
+
+%=====================================================================
+\clearpage
+\partheading{Part VI}{Large-Scale Methods}
+\phantomsection\label{pt:VI}\addcontentsline{toc}{part}{Part VI --- Large-Scale Methods}
+
+\begin{figure}[h]
+\centering\includegraphics[width=\linewidth]{fig/primer6.png}
+\caption{Part VI at a glance: dense factorizations stop scaling around $n\approx10^4$--$10^5$. Conjugate gradients need only matrix--vector products and converge at a rate set by $\sqrt\kappa$. Pivoted Cholesky gives cheap low-rank approximations, and these make excellent preconditioners.}
+\end{figure}
+
+\noindent Everything so far was \emph{dense}: store all $n^2$ entries and spend $O(n^3)$ work. For a kernel matrix with $n=10^5$ data points that means 80\,GB of memory and about $3\cdot10^{14}$ flops, before a single prediction is made. This part covers the three main ways out: iterate instead of factoring, approximate by low rank, and exploit sparsity.
+
+%-------------------------------------------------
+\section{Conjugate gradients}\label{sec:cg}
+
+\subsection{Solving is minimizing on an ellipsoid}
+For SPD $A$, solving $A\x=\bb$ is the same as minimizing the quadratic
+\[
+f(\x)=\tfrac12\x\T A\x-\bb\T\x,\qquad \nabla f(\x)=A\x-\bb .
+\]
+The level sets of $f$ are the ellipsoids of Part IV, centred at the solution. \emph{Steepest descent} steps along $-\nabla f$, which is perpendicular to the level set but does not point at the centre of a thin ellipse. So it zig-zags (Figure~\ref{fig:cgsd}, left), and its error shrinks by a factor of up to $\frac{\kappa-1}{\kappa+1}$ per step.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.9\linewidth]{fig/cg_vs_sd.pdf}
+\caption{Both methods start at the same point on an ellipse with $\kappa=12$. Steepest descent zig-zags, while CG reaches the minimum (star) in exactly $n=2$ steps.}
+\label{fig:cgsd}
+\end{figure}
+
+\subsection{Conjugate directions are orthogonal after whitening}
+CG instead chooses search directions that are \emph{$A$-conjugate}: $\mathbf p_i\T A\mathbf p_j=0$ for $i\neq j$. With $A=LL\T$ this reads $(L\T\mathbf p_i)\T(L\T\mathbf p_j)=0$. The directions are \emph{orthogonal in the whitened coordinates} where the ellipse becomes a sphere (Section~\ref{sec:geometry}). On a sphere, minimizing along $n$ orthogonal directions one after another reaches the centre exactly, so in exact arithmetic CG terminates after at most $n$ steps. Each step needs only \emph{one} product $A\mathbf p$. The matrix is never factored, never modified, and need not even be stored, only applied. That makes CG suitable for sparse matrices, structured kernels and implicit operators. The full algorithm takes about fifteen lines (Listing~\ref{lst:large}).
+
+\subsection{How fast?}
+After $k$ steps, the error measured in the $A$-norm $\|\mathbf e\|_A=\sqrt{\mathbf e\T A\mathbf e}$ (the ellipsoid's own norm) satisfies
+\[
+\frac{\|\mathbf e_k\|_A}{\|\mathbf e_0\|_A}\;\le\;2\left(\frac{\sqrt\kappa-1}{\sqrt\kappa+1}\right)^{k}.
+\]
+CG depends on $\sqrt\kappa$ where steepest descent depends on $\kappa$. For $\kappa=10^4$, about $100\times$ fewer iterations reach the same accuracy. The bound is pessimistic. CG implicitly fits a degree-$k$ polynomial to the spectrum, so clustered eigenvalues, or a few outliers above a flat bulk as in kernel matrices, make it converge much faster.
+
+\paragraph{Lanczos, and Cholesky in disguise.} CG builds an orthonormal basis $Q_k$ of the Krylov space $\operatorname{span}\{\bb,A\bb,\dots,A^{k-1}\bb\}$, in which $A$ becomes a small tridiagonal matrix $T_k=Q_k\T AQ_k$ (the \emph{Lanczos} process). The eigenvalues of $T_k$ approximate the extreme eigenvalues of $A$, and this is how \texttt{scipy.sparse.linalg.eigsh} works. CG is mathematically equivalent to running Lanczos and solving with an $LDL\T$ (that is, Cholesky) factorization of $T_k$ that is updated one row at a time. Even the iterative method is a Cholesky factorization, of a much smaller matrix. Stochastic Lanczos quadrature builds on the same tridiagonal matrices to estimate $\log\det A$ without factoring $A$. Hennig's probabilistic numerics reinterprets CG itself as Bayesian inference about $A^{-1}\bb$.
+
+%-------------------------------------------------
+\section{Pivoted Cholesky and preconditioning}\label{sec:pivchol}
+
+\subsection{Low rank by stopping Cholesky early}
+Run the right-looking Cholesky algorithm of Section~\ref{sec:existence}, but at every step pivot on the \emph{largest remaining diagonal entry}, and stop after $k$ steps. The result is $K\approx L_kL_k\T$ with $L_k\in\R^{n\times k}$. The diagonal of the remaining Schur complement is the variance not yet explained (Section~\ref{sec:bayes}), so greedy pivoting always conditions on the point the current approximation explains worst. The cost is $O(nk^2)$, and only $k$ columns of $K$ are ever read, so for a kernel matrix only $nk$ kernel evaluations are needed. The trace of the leftover Schur complement, $\operatorname{tr}(K-L_kL_k\T)$, gives a free error estimate. It tracks the optimal eigen-truncation closely (Figure~\ref{fig:cgkernel}, right). Pivoted Cholesky is the Nyström approximation with greedily chosen landmark points.
+
+\subsection{Preconditioning}
+A preconditioner $P\approx A$ that is cheap to invert turns $A\x=\bb$ into the better-conditioned $P^{-1}A\x=P^{-1}\bb$. For kernel systems $K+\sigma^2I$, the natural choice is
+\[
+P=L_kL_k\T+\sigma^2I,\qquad
+P^{-1}=\tfrac1{\sigma^2}\Bigl(I-L_k\bigl(\sigma^2I_k+L_k\T L_k\bigr)^{-1}L_k\T\Bigr),
+\]
+applied in $O(nk)$ through the Woodbury identity. The only factorization needed is a Cholesky of the small $k\times k$ matrix $\sigma^2I_k+L_k\T L_k$. On a kernel system with $n=2000$ and $\kappa\approx2.5\cdot10^4$, the iteration count drops from 131 to 28 with $k=20$, and to 2 with $k=50$, because $k=50$ already captures essentially the whole spectrum (Figure~\ref{fig:cgkernel}). Large-scale Gaussian-process libraries use exactly this combination, CG with a pivoted-Cholesky preconditioner, to scale to $n\sim10^6$ on GPUs.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/cg_kernel.pdf}
+\caption{Left: CG on an RBF kernel system, with and without a pivoted-Cholesky preconditioner of rank $k$. Right: approximation error of pivoted Cholesky against the best possible rank-$k$ approximation (truncated eigendecomposition, Eckart--Young). The plateau near $10^{-11}$ is the stopping tolerance.}
+\label{fig:cgkernel}
+\end{figure}
+
+\lstinputlisting[caption={Preconditioned CG, pivoted Cholesky and a Woodbury preconditioner, from scratch.},label=lst:large,captionpos=b]{../code/large_scale.py}
+
+%-------------------------------------------------
+\section{Sparse Cholesky and fill-in}\label{sec:sparse}
+Many SPD matrices from PDEs, graphs and Gaussian Markov random fields are \emph{sparse}: most entries are zero. Cholesky can preserve sparsity, but only with the right \emph{ordering} of the unknowns. Eliminating a variable connects all of its neighbours (the Schur-complement update), and that creates \emph{fill-in}. The arrow matrix in Figure~\ref{fig:fillin} has the same eigenvalues under both orderings. With the dense row first, $L$ is completely full (78 nonzeros). With it last, $L$ has no fill-in at all (23 nonzeros).
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.95\linewidth]{fig/fillin.pdf}
+\caption{Fill-in depends on the elimination order. The same matrix, permuted symmetrically ($PAP\T$), gives a dense or a sparse Cholesky factor.}
+\label{fig:fillin}
+\end{figure}
+
+Finding the ordering with the least fill is NP-hard, but heuristics work well: approximate minimum degree (AMD) and nested dissection. For a 2-D grid with $n$ unknowns, nested dissection gives $O(n^{3/2})$ work and $O(n\log n)$ fill instead of $O(n^3)$ and $O(n^2)$. Sparse direct solvers such as CHOLMOD (\texttt{scikit-sparse}) do this automatically. Precision matrices of Gaussian Markov random fields are sparse even when their covariances are dense, another case where the precision form (Part IV) is the computationally right one.
+
+\begin{connbox}
+\LG:\ CG's conjugate directions are orthogonal after whitening: the ellipse becomes a sphere (Section~\ref{sec:geometry}).\\
+\LA/\LP:\ Pivoted Cholesky is Cholesky stopped early (Section~\ref{sec:existence}). It greedily conditions on the worst-explained point (Section~\ref{sec:bayes}) and is judged against Eckart--Young (Section~\ref{sec:svd}).\\
+\LP:\ Sparse precision matrices (Gaussian Markov random fields) are the reason the precision form of Part~IV matters computationally.
+\end{connbox}
+
+%=====================================================================
+\clearpage
+\partheading{Synthesis}{Gaussian Process Regression, End to End}
+\phantomsection\label{pt:Cap}\addcontentsline{toc}{part}{Synthesis --- Gaussian Process Regression}
+\begin{center}
+\begin{minipage}{0.9\linewidth}\centering
+{\itshape\color{navy}``The theory of probabilities is at bottom nothing but common sense reduced to calculus.''}\\[2pt]
+{\small\itshape\color{gray}« La théorie des probabilités n'est au fond que le bon sens réduit au calcul. »}\\[2pt]
+{\small --- Pierre-Simon Laplace, \emph{Essai philosophique sur les probabilités}}
+\end{minipage}
+\end{center}
+\vspace{4pt}
+
+\section{Putting it all together: a Gaussian process}\label{sec:gp}
+
+Gaussian-process regression uses almost every idea in this guide, so it makes a good final exercise. Given data $(X,\y)$, a kernel $k$ and noise variance $\sigma_n^2$, the posterior at test inputs $X_*$ is
+\[
+\bm\mu_*=K_{*}\T K_y^{-1}\y,\qquad
+\Sigma_*=K_{**}-K_*\T K_y^{-1}K_*,\qquad K_y=K+\sigma_n^2I,
+\]
+and the log marginal likelihood used to choose hyperparameters is
+$\log p(\y)=-\tfrac12\y\T K_y^{-1}\y-\tfrac12\log\det K_y-\tfrac n2\log2\pi$.
+Every step maps to a part of the guide:
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}l X l@{}}
+\toprule
+\textbf{Step} & \textbf{What happens} & \textbf{Where}\\\midrule
+Kernel & $K_{ij}=k(\x_i,\x_j)$ is PSD (Schur product theorem); noise adds a covariance & Part IV\\
+Factor & $K_y=LL\T$ once, $\tfrac13n^3$ flops; jitter if needed & Part I\\
+Mean & $\bm\alpha=L\T\backslash(L\backslash\y)$, then $\bm\mu_*=K_*\T\bm\alpha$: two triangular solves, no inverse & Sections~\ref{sec:impl}, \ref{sec:numerics}\\
+Variance & $V=L\backslash K_*$ (whitening), $\Sigma_*=K_{**}-V\T V$: a Schur complement & Part IV\\
+Evidence & $\tfrac12\log\det K_y=\sum_i\log\ell_{ii}$: the log-volume of the ellipsoid & Section~\ref{sec:ellipsoids}\\
+Samples & $\mathbf f_*=\bm\mu_*+L_*\mathbf z$ with $\Sigma_*+\varepsilon I=L_*L_*\T$ & Section~\ref{sec:geometry}\\
+Scale up & CG plus pivoted-Cholesky preconditioner instead of dense $L$ & Part VI\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/gp.pdf}
+\caption{Left: GP regression on 25 noisy observations of $\sin x+0.3\sin3x$, with the posterior mean, a $\pm2$ standard-deviation band and three posterior samples drawn with a Cholesky factor. Outside the data ($x>8$) the band widens back to the prior. Right: the log marginal likelihood as a function of the lengthscale. Its maximum ($\ell\approx0.83$) balances data fit against the log-volume term.}
+\label{fig:gp}
+\end{figure}
+
+\lstinputlisting[caption={Gaussian-process regression in about 25 lines. The computed log marginal likelihood agrees with \texttt{scipy.stats.multivariate\_normal.logpdf} to 13 digits.},label=lst:gp,captionpos=b]{../code/gp.py}
+
+%=====================================================================
+\clearpage
+\partheading{Outlook}{Information and Compression}\phantomsection\label{pt:Info}
+\addcontentsline{toc}{part}{Outlook --- Information and Compression}
+\begin{center}
+\begin{minipage}{0.9\linewidth}\centering
+{\itshape\color{navy}``Perfection is reached [\dots] when there is nothing left to take away.''}\\[2pt]
+{\small\itshape\color{gray}« [\dots] la perfection soit atteinte [\dots] quand il n'y a plus rien à retrancher. »}\\[2pt]
+{\small --- Antoine de Saint-Exupéry, \emph{Terre des hommes}}
+\end{minipage}
+\end{center}
+\vspace{4pt}
+
+\section{Outlook: entropy, compression and prediction}\label{sec:info}
+
+The Synthesis (Section~\ref{sec:gp}) chose a lengthscale by maximising the log marginal likelihood. Information theory gives that number a second meaning: it is the \emph{length of a code} for the data. This short outlook makes the connection precise and shows that Cholesky is, quite literally, a compressor.
+
+\subsection{Entropy is a log-determinant}
+The differential entropy of a Gaussian is a log-volume (Section~\ref{sec:ellipsoids}), so the Cholesky diagonal computes it:
+\[
+h\bigl(\mathcal N(\mathbf 0,\Sigma)\bigr)=\tfrac12\log\det(2\pi e\,\Sigma)=\tfrac n2\log(2\pi e)+\sum_k\log\ell_{kk}.
+\]
+Since $\ell_{kk}^2=\operatorname{Var}(x_k\mid x_1,\dots,x_{k-1})$ (Section~\ref{sec:bayes}), the sum splits into one term per variable:
+\[
+h(\x)=\sum_k h(x_k\mid x_1,\dots,x_{k-1}).
+\]
+That is the \textbf{chain rule of entropy}, and the Cholesky factorization carries it out one variable at a time. Information gained by an observation is entropy lost. For the Bayesian update of Section~\ref{sec:bayes}, $\det\Sigma$ falls from $3$ to $1$, so observing $x_1$ with unit noise is worth $\tfrac12\log_23\approx0.79$ bits about the pair $(x_1,x_2)$.
+
+\subsection{Cholesky is a prequential coder}
+Shannon's source coding theorem says that a model assigning probability $p$ to an outcome lets you encode it in about $-\log_2p$ bits, and \emph{arithmetic coding} achieves this to within 2 bits for a whole message. Applied to data arriving one at a time, each predicted from the past only, this is \textbf{prequential} (predictive sequential) coding:
+\[
+L(\y)=\sum_{k=1}^n-\log_2p(y_k\mid y_1,\dots,y_{k-1}).
+\]
+For a Gaussian process, with $K_y=LL\T$ and $\mathbf z=L^{-1}\y$, this sum is exactly the negative log marginal likelihood of the Synthesis:
+\[
+-\log p(\y)=\sum_k\Bigl[\tfrac12\log(2\pi\ell_{kk}^2)+\tfrac12z_k^2\Bigr].
+\]
+Here $\ell_{kk}$ is the \emph{one-step-ahead predictive standard deviation} and $z_k$ the \emph{standardised one-step-ahead prediction error}. Whitening (Section~\ref{sec:geometry}) is a sequence of predictions, and its residuals are what remains to be transmitted. Listing~\ref{lst:info} checks the identity against explicit sequential prediction (agreement to $10^{-6}$ bits). The companion notebook goes one step further: a real arithmetic coder driven by the GP's predictions transmits the 25 data points of Figure~\ref{fig:gp} at resolution $0.01$ losslessly in $173$ bits. The formula predicts $171.1$ bits plus at most 2 bits of overhead, and a plain 16-bit transmission would take 400.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/info_prequential.pdf}
+\caption{Left: each observation is predicted from the previous ones (mean $\pm2\ell_{kk}$ from the Cholesky factor) before it is seen. Middle: the cumulative code length is the area under this online learning curve. The best lengthscale compresses best, while too flexible and too rigid models both pay extra. Right: a two-part code for a noisy rank-5 data matrix ($500\times80$). Bits for the model grow with the rank $k$, bits for the residuals fall, and the total is smallest at the true rank.}
+\label{fig:info}
+\end{figure}
+
+\subsection{Minimum description length: prediction, model size and learning speed in one number}
+The principle of \textbf{minimum description length} (MDL) chooses the model that compresses the data best. It turns a three-way trade-off into a single objective.
+\begin{itemize}
+\item \textbf{Prediction quality} is paid per datum: $-\log_2p(y_k\mid\text{past})$ bits.
+\item \textbf{Model size} is paid either explicitly or implicitly. In a \emph{two-part code}, the bits for describing the model come first (about $\tfrac12\log_2N$ per parameter), then the bits for the residuals. This chooses the rank in Figure~\ref{fig:info} (right) and gives Eckart--Young (Section~\ref{sec:svd}) a stopping rule. In the GP evidence the cost is implicit: $\sum_k\log\ell_{kk}$ is the log-volume of the prior ellipsoid, which acts as an automatic Occam's razor. Ridge regression's penalty is the code length of the coefficients under a Gaussian prior (Section~\ref{sec:pcaridge}).
+\item \textbf{Learning speed} is paid in the prequential code: its length is the area under the online learning curve (Figure~\ref{fig:info}, middle). A model that becomes good after few examples compresses better, so sample efficiency \emph{is} compression. This holds for models trained by gradient descent too. Prequential codes give some of the shortest known description lengths for deep networks.
+\end{itemize}
+
+\noindent Three cautions keep the picture honest:
+\begin{itemize}
+\item \textbf{Faster learning does not mean a larger learning rate.} The objective is fewer bits, or fewer steps, to good predictions. A step that is too large diverges, as Euclidean gradient descent does when it leaves the SPD cone (Section~\ref{sec:ngd}). The information-theoretically natural step is the \textbf{natural gradient}: the Fisher metric of Part V is the local form of the KL divergence, so natural gradient descent is steepest descent measured in information.
+\item \textbf{Computation is a fourth axis.} Bits do not count flops. Levin's complexity $Kt(x)=\min_p\,\bigl(|p|+\log_2t(p)\bigr)$ adds the length of a program and the logarithm of its running time on one scale, and so connects description length with the $O(\cdot)$ counts of this guide. In the other direction, \emph{information-based complexity} bounds how many matrix--vector products any method needs, and CG attains the optimal $O(\sqrt\kappa\log(1/\varepsilon))$ (Section~\ref{sec:cg}). Hennig's probabilistic numerics reads every such product as an observation that lowers our uncertainty about the answer: computation is the gathering of information.
+\item \textbf{Order matters for prequential codes.} For an exact Bayesian model the total length does not depend on the order of the data, which is the chain rule again (pivoting changes the individual $\ell_{kk}$ but not their product). For models trained by SGD it does.
+\end{itemize}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}l X X@{}}
+\toprule
+\textbf{Axis} & \textbf{What it costs} & \textbf{Where this guide measures it}\\\midrule
+prediction & bits per datum, $-\log_2p(y_k\mid\text{past})$ & standardised errors $z_k=(L^{-1}\y)_k$, Synthesis\\
+model size & bits for parameters or prior volume & two-part code; $\sum\log\ell_{kk}$; ridge penalty; rank $k$\\
+learning speed & area under the online loss curve & prequential code; natural gradient (Part V)\\
+computation & flops, $\log_2$ of running time & $\tfrac13n^3$, CG iterations, Levin's $Kt$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\lstinputlisting[caption={Entropy from the Cholesky diagonal, the chain rule, the information gain of a Bayesian update, and the GP evidence as a prequential code length.},label=lst:info,captionpos=b]{../code/information.py}
+
+%=====================================================================
+\clearpage
+\partheading{Outlook}{Physics}
+\phantomsection\label{pt:Out}\addcontentsline{toc}{part}{Outlook --- Physics}
+
+\section{Outlook: quantum theory and general relativity}\label{sec:physics}
+
+The tools of this guide are not specific to machine learning. In physics they appear directly, and often at the centre of everyday computation.
+
+\subsection{Quantum theory}
+Quantum mechanics is linear algebra over $\mathbb C$ with Hermitian matrices (Section~\ref{sec:existence}, ``Complex matrices''). Three of its basic objects are ones we have met.
+\begin{itemize}
+\item \textbf{Density matrices are PSD matrices.} A quantum state is a Hermitian $\rho\succeq0$ with $\operatorname{tr}\rho=1$. Mixed states fill (a slice of) the PSD cone. Pure states $\rho=|\psi\rangle\langle\psi|$ are rank one, the ``flat ellipsoids'' of Section~\ref{sec:gram}. Overlap matrices $\langle\psi_i|\psi_j\rangle$ are Gram matrices.
+\item \textbf{The Schmidt decomposition is the SVD.} A pure state of two subsystems, $|\psi\rangle=\sum_{ij}C_{ij}|i\rangle|j\rangle$, is described by its coefficient matrix $C$. Writing $C=U\Sigma V^*$ gives
+\[
+|\psi\rangle=\sum_k\sigma_k\,|u_k\rangle|v_k\rangle,\qquad \sum_k\sigma_k^2=1 .
+\]
+The number of nonzero $\sigma_k$ (the \emph{Schmidt rank}) says whether the state is entangled. The \emph{entanglement entropy} $S=-\sum_k\sigma_k^2\log_2\sigma_k^2$ measures how much. The reduced state of the first subsystem is $\rho_A=CC^*=U\Sigma^2U^*$, a Gram matrix whose eigenvalues are the $\sigma_k^2$.
+\end{itemize}
+
+\paragraph{Worked example.} For $|\psi\rangle=\tfrac1{\sqrt3}(|00\rangle+|01\rangle+|10\rangle)$, the coefficient matrix is $C=\tfrac1{\sqrt3}\left(\begin{smallmatrix}1&1\\1&0\end{smallmatrix}\right)$, the Fibonacci matrix. Its eigenvalues are $\varphi$ and $-1/\varphi$, so the Schmidt coefficients are $\sigma_1=\varphi/\sqrt3\approx0.934$ and $\sigma_2=1/(\varphi\sqrt3)\approx0.357$. The golden ratio appears again, as for the shear in Section~\ref{sec:gram}. The weights are $0.873$ and $0.127$, giving $S\approx0.550$ bit: partially entangled, between a product state (0 bit) and a Bell state (1 bit, Figure~\ref{fig:schmidt}).
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.92\linewidth]{fig/schmidt.pdf}
+\caption{Schmidt coefficients (singular values of the coefficient matrix) and entanglement entropy for a product state, the worked example and a maximally entangled Bell state.}
+\label{fig:schmidt}
+\end{figure}
+
+\noindent\textbf{Where this is used in practice:}
+\begin{itemize}
+\item \textbf{Tensor networks} (matrix product states, DMRG) represent many-body wavefunctions by chains of small tensors. At every step they cut the chain with an SVD and keep the largest $\chi$ singular values. That truncation is Eckart--Young (Section~\ref{sec:svd}), and the discarded weight $\sum_{k>\chi}\sigma_k^2$ is the error.
+\item \textbf{Quantum chemistry.} In a non-orthogonal basis the Roothaan--Hall equations $HC=SCE$ are a generalized eigenproblem whose overlap matrix $S$ is a Gram matrix. They are solved by whitening with a Cholesky factor of $S$ or with Löwdin's symmetric $S^{-1/2}$, the two square roots of Section~\ref{sec:geometry}. The enormous two-electron-integral tensor is compressed by \emph{pivoted Cholesky} (Beebe \& Linderberg, 1977), the algorithm of Section~\ref{sec:pivchol}. This is standard in packages such as PySCF and OpenMolcas.
+\item \textbf{Quantum information geometry.} The quantum Fisher information and the Bures metric are the quantum analogues of Part V. The \emph{quantum natural gradient} (Stokes et al., 2020) carries Section~\ref{sec:ngd} over to variational quantum algorithms.
+\item \textbf{Quantum optics.} Gaussian states of light are described entirely by a covariance matrix $V$. Heisenberg's uncertainty relation becomes a positivity condition, $V+\tfrac{i}{2}\Omega\succeq0$, with $\Omega$ the symplectic form. Williamson's theorem, a symplectic counterpart of the eigendecomposition, brings $V$ into a normal form.
+\end{itemize}
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.95\linewidth]{fig/gw_ring.pdf}
+\caption{A ring of free test masses (orange) as a gravitational wave passes, for the plus and cross polarizations over one period. The strain is exaggerated to $h=0.5$; for real signals it is about $10^{-21}$.}
+\label{fig:gw}
+\end{figure}
+
+\subsection{General relativity}
+\begin{itemize}
+\item \textbf{The metric is symmetric but not positive definite.} The spacetime metric $g_{\mu\nu}$ has signature $(-,+,+,+)$, so Cholesky fails, by design. $LDL\T$ and Sylvester's law of inertia (Section~\ref{sec:others}) count its signs. A \emph{tetrad} $e$ with $g=e\T\eta e$, $\eta=\diag(-1,1,1,1)$, is the Lorentzian counterpart of $A=LL\T$: a ``square root'' of the metric that turns it into the standard form, just as whitening turns an SPD matrix into $I$.
+\item \textbf{Part V is GR's mathematics on a friendlier manifold.} Metric, geodesic equation, exponential map, invariance and curvature mean the same in both. The SPD cone is a good first curved space to compute on.
+\item \textbf{Gravitational waves turn circles into ellipses.} A wave travelling along $z$ deforms a ring of free test masses in the $xy$-plane by
+\[
+\x\;\mapsto\;\bigl(I+\tfrac12 h(t)\bigr)\x,\qquad
+h_+=h\begin{pmatrix}1&0\\0&-1\end{pmatrix}\!\cos\omega t,\quad
+h_\times=h\begin{pmatrix}0&1\\1&0\end{pmatrix}\!\cos\omega t .
+\]
+$I+\tfrac12h$ is SPD, so this is exactly the sphere-to-ellipsoid picture of Section~\ref{sec:geometry}. The two polarizations differ only in the orientation of their eigenvectors, rotated by $45^\circ$ (Figure~\ref{fig:gw}). A detector's arms measure the stretch along two axes. For real signals $h\sim10^{-21}$, so a 4\,km arm changes length by about a thousandth of a proton diameter.
+\item \textbf{Gravitational-wave data analysis is Parts III--IV in practice.} The detector noise is coloured, so data are \emph{whitened} with the noise spectral density before matched filtering, just as in Section~\ref{sec:geometry}. Parameter-estimation errors are Fisher-matrix ellipsoids (Part IV). Search template banks are laid out with a Riemannian ``mismatch metric'' on parameter space (Owen, 1996), which is essentially Section~\ref{sec:fisher}.
+\item \textbf{Numerical relativity} evolves the spatial 3-metric, which \emph{is} SPD. The widely used BSSN formulation splits off its determinant so that the conformal metric has $\det\tilde\gamma=1$, much like the determinant-preserving geodesics of Section~\ref{sec:geodesics}. The constraint equations are large elliptic systems, solved with the sparse and iterative methods of Part VI.
+\end{itemize}
+
+%=====================================================================
+\clearpage
+\partheading{Extra}{Quadratic Forms and Number Theory}
+\phantomsection\label{pt:Ext}\addcontentsline{toc}{part}{Extra --- Quadratic Forms and Number Theory}
+
+\section{Extra: ellipses with integer points}\label{sec:forms}
+
+Every ellipse in this guide is the level set of a \emph{quadratic form} $Q(\x)=\x\T A\x$. Number theory has studied exactly these objects since Fermat, Lagrange and Gauss, with two twists. Only \emph{integer} points $\x\in\mathbb Z^n$ count, and only \emph{integer} changes of basis are allowed. Comparing the two worlds shows clearly what rotations and the SVD buy us, and what survives without them.
+
+\subsection{Binary forms are \texorpdfstring{$2\times2$}{2x2} symmetric matrices}
+\[
+Q(x,y)=ax^2+bxy+cy^2=\begin{pmatrix}x&y\end{pmatrix}\begin{pmatrix}a&b/2\\b/2&c\end{pmatrix}\begin{pmatrix}x\\y\end{pmatrix},\qquad
+\Delta=b^2-4ac=-4\det A .
+\]
+The \emph{discriminant} $\Delta$ plays the role of the determinant. The Cholesky pivots are $a$ and $c-\tfrac{b^2}{4a}=-\tfrac{\Delta}{4a}$, so
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+$a>0,\ \Delta<0$ & positive definite & level sets are \textbf{ellipses}; Cholesky succeeds\\
+$\Delta>0$ & indefinite & level sets are \textbf{hyperbolas}; $LDL\T$ has one sign of each kind\\
+$\Delta=0$ & degenerate & pairs of lines; a flat ellipse (Section~\ref{sec:gram})\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Lattices: Gram matrices with an integer change of basis}
+A lattice $\Lambda=\{x\mathbf b_1+y\mathbf b_2:x,y\in\mathbb Z\}$ with basis matrix $B=(\mathbf b_1\ \mathbf b_2)$ carries the form $Q(x,y)=\|B(x,y)\T\|^2$, whose matrix is the Gram matrix $G=B\T B$ (Section~\ref{sec:gram}). The same lattice has many bases, related by $B\mapsto BM$ with $M\in GL(2,\mathbb Z)$ (integer entries, $\det M=\pm1$). The form changes by congruence, $G\mapsto M\T GM$, as in Section~\ref{sec:ellipsoids}, but now only with \emph{integer} matrices. Equivalent forms take exactly the same integer values. Their discriminant is invariant. Their eigenvalues are \emph{not}: integer congruences do not preserve them.
+
+\subsection{Reduction: the integer counterpart of the SVD}
+Over $\R$, every SPD form can be rotated to principal axes (eigen- or singular value decomposition). Over $\mathbb Z$ rotations are not available, and the best one can do is \emph{reduce}. Lagrange and Gauss showed that every positive definite binary form is equivalent to one with
+\[
+|b|\le a\le c,
+\]
+and that then $a$ is the smallest nonzero value of $Q$, i.e.\ the squared length of the shortest lattice vector. The algorithm is Euclid's algorithm for forms. \emph{Translate} ($x\mapsto x-ky$, which reduces $b$ modulo $2a$) and \emph{swap} ($a\leftrightarrow c$), until both conditions hold.
+
+\paragraph{Worked example: a circle in disguise.} The skewed basis $(2,1),(3,2)$ of the ordinary lattice $\mathbb Z^2$ has Gram matrix $\left(\begin{smallmatrix}5&8\\8&13\end{smallmatrix}\right)$, i.e.\ $Q=5x^2+16xy+13y^2$ with $\Delta=-4$. Reduction runs
+\[
+(5,16,13)\xrightarrow{\text{translate}}(5,-4,1)\xrightarrow{\text{swap}}(1,4,5)\xrightarrow{\text{translate}}(1,0,1)=x^2+y^2 .
+\]
+As a real ellipse, $Q=1$ is extremely elongated: its eigenvalues are $9\pm4\sqrt5\approx17.94,\ 0.056$, so $\kappa\approx322$. As a lattice it is just $\mathbb Z^2$ in a bad basis (Figure~\ref{fig:disguise}). The SVD sees a thin ellipse. Reduction sees the circle.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/nt_disguise.pdf}
+\caption{Left: the thin ellipse $5x^2+16xy+13y^2=1$ in coefficient space passes through four integer points. Middle: they are the coordinates of $\pm\mathbf e_1,\pm\mathbf e_2$ in the skewed basis $\mathbf b_1=(2,1)$, $\mathbf b_2=(3,2)$ of the same lattice. Right: after Gauss reduction the form is $x^2+y^2$.}
+\label{fig:disguise}
+\end{figure}
+
+\noindent In higher dimensions, the \textbf{LLL algorithm} (Lenstra--Lenstra--Lovász, 1982) generalises reduction. Its core is Gram--Schmidt, i.e.\ the QR/Cholesky factorization of the Gram matrix (Sections~\ref{sec:qr} and~\ref{sec:gram}), combined with integer size reduction and swaps. LLL is a workhorse of computational number theory and cryptanalysis. The hardness of \emph{finding} short vectors in high-dimensional lattices is the basis of lattice-based post-quantum cryptography, such as the NIST standard ML-KEM.
+
+\subsection{Minkowski: volume forces integer points}
+\emph{Minkowski's theorem} (in 2-D): a convex region that is symmetric about $\mathbf 0$ and has area greater than $4\det\Lambda$ contains a nonzero point of $\Lambda$. For ellipses this is the volume formula of Section~\ref{sec:ellipsoids} at work: $\{Q\le r\}$ has area $\pi r/\sqrt{\det A}$. A form with small determinant has a large ellipse and must take small values at integer points.
+
+\paragraph{Application: Fermat's two-squares theorem.\protect\footnote{Fermat is best known for his \emph{Last Theorem}: $x^n+y^n=z^n$ has no solution in positive integers for $n>2$, proved by Andrew Wiles in 1994. In \emph{The Simpsons} episode ``The Wizard of Evergreen Terrace'' (1998), Homer writes $3987^{12}+4365^{12}=4472^{12}$ on a blackboard. On a 10-digit calculator it checks out. In exact arithmetic the two sides differ by a relative $1.9\cdot10^{-11}$, and the twelfth root of the left-hand side is $4472.000000007\dots$ It is a number-theoretic near-miss and a floating-point lesson at once (Section~\ref{sec:numerics}). Writer David X.~Cohen found it with a computer search for near-misses.}} Every prime $p\equiv1\pmod 4$ is a sum of two squares. \emph{Proof:} for such $p$ there is an $m$ with $m^2\equiv-1\pmod p$. The lattice $\Lambda=\{(x,y):y\equiv mx\pmod p\}$ has determinant $p$. The disk $x^2+y^2<2p$ has area $2\pi p>4p$, so it contains a nonzero $(x,y)\in\Lambda$. For that point $x^2+y^2\equiv x^2(1+m^2)\equiv0\pmod p$ and $0<x^2+y^2<2p$, hence $x^2+y^2=p$.\hfill$\square$
+
+For $p=13$, $m=5$ gives the point $(3,2)$: $13=3^2+2^2$ (Figure~\ref{fig:minkowski}). The proof is also an \emph{algorithm}: Gauss reduction of the lattice basis $(1,m),(0,p)$ returns the shortest vector, i.e.\ the two squares. Listing~\ref{lst:forms} does this for all primes up to $1009=15^2+28^2$.
+
+\begin{figure}[ht]
+\centering
+\begin{minipage}{0.42\linewidth}\centering\includegraphics[width=\linewidth]{fig/nt_minkowski.pdf}\end{minipage}\hfill
+\begin{minipage}{0.55\linewidth}
+\caption{The lattice $y\equiv5x\pmod{13}$ (dots) with a reduced basis (green cell, area $13$). The disk $x^2+y^2<26$ (blue) has area $26\pi>4\cdot13$, so Minkowski guarantees a nonzero lattice point inside. The points found (orange) lie on the circle $x^2+y^2=13$ (dashed): $13=3^2+2^2$.}
+\label{fig:minkowski}
+\end{minipage}
+\end{figure}
+
+\subsection{Indefinite forms: hyperbolas, Pell and Fermat}
+For $\Delta>0$ the level sets are hyperbolas, and the integer matrices that \emph{preserve} the form are the arithmetic counterpart of the Lorentz boosts of Section~\ref{sec:physics}.
+
+\begin{itemize}
+\item \textbf{Pell's equation} $x^2-2y^2=1$. The integer matrix $P=\left(\begin{smallmatrix}3&4\\2&3\end{smallmatrix}\right)$ satisfies $P\T\diag(1,-2)\,P=\diag(1,-2)$, so it maps solutions to solutions. Starting from $(1,0)$ it generates all positive solutions: $(3,2),(17,12),(99,70),(577,408),\dots$. Algebraically, this is multiplication by $3+2\sqrt2$. Geometrically, it is a ``hyperbolic rotation'' along the hyperbola (Figure~\ref{fig:hyperbola}, left), the same kind of motion as a Lorentz boost along $t^2-x^2=\text{const}$.
+\item \textbf{Fermat factorisation.} $n=x^2-y^2=(x-y)(x+y)$, so factoring $n$ amounts to finding an integer point on the hyperbola $x^2-y^2=n$. Start at $x=\lceil\sqrt n\,\rceil$ and test whether $x^2-n$ is a square. For $n=5959$: $78^2-n=125$ and $79^2-n=282$ fail, but $80^2-n=441=21^2$, so $5959=59\cdot101$ (Figure~\ref{fig:hyperbola}, right). This is fast when the two factors are close. Modern sieve methods look instead for $x^2\equiv y^2\pmod n$, which is the same hyperbola read modulo $n$.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=0.95\linewidth]{fig/nt_hyperbola.pdf}
+\caption{Left: integer points on $x^2-2y^2=1$, each obtained from the previous one by the integer form-preserving map $P$. Right: Fermat's method walks along $x^2-y^2=5959$ (ticks: $\sqrt{x^2-n}$ at integer $x$) until it hits an integer point.}
+\label{fig:hyperbola}
+\end{figure}
+
+\subsection{A dictionary}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{This guide (real numbers)} & \textbf{Number theory (integers)}\\\midrule
+SPD matrix, ellipse $\x\T A\x=1$ & positive definite form, integer points on it\\
+congruence by $GL(n,\R)$; ellipses $\cong GL(n)/O(n)$ & congruence by $GL(n,\mathbb Z)$; equivalence classes of forms\\
+diagonalise by rotation (eigen/SVD) & \emph{reduce} (Gauss in 2-D, LLL in $n$-D)\\
+eigenvalues, singular values & discriminant, class number (eigenvalues are not invariant)\\
+Cholesky / Gram--Schmidt & the inner loop of LLL\\
+volume $\propto\sqrt{\det\Sigma}$ & Minkowski: large volume forces lattice points\\
+Lorentzian metric, boosts (Section~\ref{sec:physics}) & indefinite forms, Pell automorphs\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\lstinputlisting[caption={Quadratic forms in code: Gauss reduction, two squares via Minkowski, Pell solutions from an integer ``boost'', and Fermat factorisation.},label=lst:forms,captionpos=b]{../code/forms.py}
+
+%=====================================================================
+\clearpage
+\section{A one-page map}\label{sec:map}
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X l l@{}}
+\toprule
+\textbf{You need to \dots} & \textbf{Use} & \textbf{Cost} & \textbf{Section}\\\midrule
+solve $A\x=\bb$, $A$ SPD, $n\lesssim10^4$ & Cholesky, then two triangular solves & $\tfrac13n^3$ & \ref{sec:algorithm}--\ref{sec:impl}\\
+solve, $A$ symmetric indefinite & $LDL\T$ (Bunch--Kaufman) & $\tfrac13n^3$ & \ref{sec:others}\\
+solve, $A$ general square & LU with partial pivoting & $\tfrac23n^3$ & \ref{sec:others}\\
+least squares, well-conditioned & QR (never the normal equations if ill-conditioned) & $2mn^2$ & \ref{sec:qr}, \ref{sec:gram}\\
+least squares, rank-deficient & SVD / pseudoinverse & $O(mn^2)$ & \ref{sec:svd}\\
+$\log\det A$, $A$ SPD & $2\sum_i\log\ell_{ii}$ & with Cholesky & \ref{sec:numerics}\\
+sample $\mathcal N(\bm\mu,\Sigma)$ & $\bm\mu+L\mathbf z$ & with Cholesky & \ref{sec:geometry}\\
+test whether $A$ is SPD & attempt Cholesky & $\le\tfrac13n^3$ & \ref{sec:motivation}\\
+eigenvalues, symmetric & symmetric eigendecomposition (\texttt{eigh}) & $\approx9n^3$ & \ref{sec:eig}\\
+eigenvalues, general & Schur form (QR algorithm) & $\approx25n^3$ & \ref{sec:eig}\\
+rank, $\kappa$, norms, low rank, PCA & SVD & $\approx21n^3$ & \ref{sec:svd}\\
+reason about $A$ via an SPD matrix & Gram matrix $A\T A$ (think, don't compute) & --- & \ref{sec:gram}\\
+combine Gaussians / Bayes & add precisions; condition via Schur complement & --- & \ref{sec:bayes}\\
+build a new kernel & sums and products of kernels & --- & \ref{sec:kernels}\\
+average / interpolate covariances & geometric mean, geodesic & eigen + Cholesky & \ref{sec:geodesics}\\
+optimise a covariance & natural gradient $\Sigma-\hat S$ type steps & per step & \ref{sec:ngd}\\
+solve, $A$ SPD, $n\gtrsim10^4$ & preconditioned CG & $k$ products $A\mathbf v$ & \ref{sec:cg}\\
+low-rank approximation of a kernel & pivoted Cholesky & $O(nk^2)$ & \ref{sec:pivchol}\\
+solve, $A$ sparse SPD & sparse Cholesky with AMD / nested dissection & depends on fill & \ref{sec:sparse}\\
+shortest lattice vector, integer points & Gauss reduction (2-D), LLL ($n$-D) & polynomial & \ref{sec:forms}\\
+compare models, choose hyperparameters & code length: GP evidence $=$ prequential code; two-part MDL & with Cholesky & \ref{sec:info}\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{keybox}[title=Five rules that hold throughout]
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+\item Use the \textbf{most specialised} factorization your matrix admits.
+\item \textbf{Never invert.} Solve with a factor, and get $\log\det$ from its diagonal.
+\item \textbf{Think with} $A\T A$, \textbf{compute with} $A$ (QR, SVD).
+\item Check the \textbf{conditioning} (singular values) before trusting a result.
+\item When $n$ is large, use \textbf{matrix--vector products}, low rank and sparsity instead of $n^3$.
+\end{enumerate}
+\end{keybox}
+
+%=====================================================================
+\section{Exercises}\label{sec:ex}
+\begin{enumerate}[label=\textbf{\arabic*.}]
+\item Show that $A=\left(\begin{smallmatrix}1&2\\2&1\end{smallmatrix}\right)$ is not SPD by running the Cholesky algorithm by hand. At which pivot does it fail, and what does that say about the eigenvalues?
+\item Compute the Cholesky factor of $\left(\begin{smallmatrix}9&3&3\\3&5&1\\3&1&3\end{smallmatrix}\right)$ and use it to get $\det A$.
+\item Prove that $\kappa_2(A)=\kappa_2(L)^2$ when $A=LL\T$.
+\item Use the SVD to find the minimum-norm solution of $x_1+x_2=2$ (a $1\times2$ system).
+\item Using Listing~\ref{lst:np}, compare the run time of \texttt{np.linalg.cholesky}, \texttt{np.linalg.eigh} and \texttt{np.linalg.svd} on a random SPD matrix $A=B\T B+nI$ with $n=2000$. Do the ratios match the flop counts of Section~\ref{sec:others}?
+\item Show that $E_1\cap E_2\subseteq\{\y:\y\T(A_1+A_2)\y\le2\}$, and find an example in which the intersection is not an ellipsoid.
+\item For the running example, read off $\operatorname{Var}(x_3\mid x_1,x_2)$ from the Cholesky factor.
+\item Compute the geometric mean and the distance $d$ of $\diag(4,1)$ and $\diag(1,4)$. Compare the determinant of the geometric mean with that of the Euclidean mean.
+\item Show that $k(\x,\x')=(1+\x\T\x')^2\,e^{-\|\x-\x'\|^2}$ is a valid kernel.
+\item Show that the CG search directions are orthogonal after whitening with $L\T$, and explain why this gives termination in $n$ steps.
+\item In Listing~\ref{lst:large}, shrink the kernel lengthscale from $0.5$ to $0.2$. How does the rank $k$ needed for a good preconditioner change, and why?
+\item Reduce the form $10x^2+26xy+17y^2$. Which lattice is it?
+\item Use the lattice $y\equiv mx\pmod{41}$ with $m^2\equiv-1$ to write $41$ as a sum of two squares.
+\item How many bits does the observation in the Bayesian example of Section~\ref{sec:bayes} carry about $(x_1,x_2)$?
+\item For $A=\left(\begin{smallmatrix}2&1\\0&2\end{smallmatrix}\right)$, compare the eigenvalues of $A$ with the singular values. Which are preserved by $A\T A$?
+\end{enumerate}
+\noindent{\small\emph{Answers:} 1.~pivot 2: $1-2^2=-3<0$, so $A$ has a negative eigenvalue ($-1$; the eigenvalues are $3$ and $-1$). \ 2.~$L=\left(\begin{smallmatrix}3&0&0\\1&2&0\\1&0&\sqrt2\end{smallmatrix}\right)$, $\det A=(3\cdot2\cdot\sqrt2)^2=72$. \ 3.~The singular values of $L$ are $\sqrt{\lambda_i(A)}$. \ 4.~$\x=A^+\bb=(1,1)\T$. \ 5.~machine-dependent; one run (notebook, $n=1600$) gave Cholesky : LU : QR : eigh : SVD $\approx$ 1 : 1.1 : 5 : 10 : 24. The ranking matches the flop counts, but the ratios do not exactly, because memory traffic and blocked LAPACK kernels matter as much as flops. \ 6.~see Section~\ref{sec:ellipsoids}. \ 7.~$\ell_{33}^2=9$ (down from $a_{33}=98$). \ 8.~$\diag(2,2)$ with $\det=4$ (Euclidean: $\diag(2.5,2.5)$, $\det=6.25$); $d=\ln4\approx1.386$. \ 9.~product of two valid kernels (Section~\ref{sec:kernels}). \ 10.~see Section~\ref{sec:cg}. \ 11.~$k$ grows: shorter lengthscales make $K$ less smooth, so its eigenvalues decay more slowly (higher effective rank). \ 12.~$(10,26,17)\to(10,6,1)\to(1,-6,10)\to(1,0,1)$: again $\mathbb Z^2$ ($\Delta=-4$). \ 13.~$m=9$, $41=4^2+5^2$. \ 14.~$\tfrac12\log_2(\det\Sigma_0/\det\Sigma_{\text{post}})=\tfrac12\log_23\approx0.79$ bits. \ 15.~$\lambda=2,2$; $\lambda(A\T A)=\tfrac{9\pm\sqrt{17}}{2}$, so $\sigma\approx2.56,\,1.56$. Only the singular values survive.}
+
+\bigskip
+{\small\noindent\textbf{Further reading.} G.~H.~Golub \& C.~F.~Van Loan, \emph{Matrix Computations} (4th ed.); L.~N.~Trefethen \& D.~Bau, \emph{Numerical Linear Algebra}; N.~J.~Higham, \emph{Accuracy and Stability of Numerical Algorithms}; C.~E.~Rasmussen \& C.~K.~I.~Williams, \emph{Gaussian Processes for Machine Learning}, Ch.~2 and App.~A.4; R.~Bhatia, \emph{Positive Definite Matrices}, Ch.~6; X.~Pennec, P.~Fillard \& N.~Ayache, ``A Riemannian framework for tensor computing'' (IJCV 2006); S.~Amari, \emph{Information Geometry and Its Applications}; Y.~Saad, \emph{Iterative Methods for Sparse Linear Systems}; P.~Hennig, M.~Osborne \& H.~Kersting, \emph{Probabilistic Numerics} (2022); T.~A.~Davis, \emph{Direct Methods for Sparse Linear Systems}; M.~A.~Nielsen \& I.~L.~Chuang, \emph{Quantum Computation and Quantum Information}; U.~Schollwöck, ``The density-matrix renormalization group in the age of matrix product states'' (Ann.\ Phys.\ 2011); B.~F.~Schutz, \emph{A First Course in General Relativity}; B.~J.~Owen, ``Search templates for gravitational waves from inspiraling binaries'' (Phys.\ Rev.\ D 1996); D.~A.~Cox, \emph{Primes of the Form $x^2+ny^2$}; H.~Cohen, \emph{A Course in Computational Algebraic Number Theory} (reduction, LLL); T.~M.~Cover \& J.~A.~Thomas, \emph{Elements of Information Theory}; P.~D.~Grünwald, \emph{The Minimum Description Length Principle}; A.~P.~Dawid, ``Present position and potential developments: the prequential approach'' (JRSS A 1984); L.~Blier \& Y.~Ollivier, ``The description length of deep learning models'' (NeurIPS 2018); D.~J.~C.~MacKay, \emph{Information Theory, Inference, and Learning Algorithms}.}
+
+
+%=====================================================================
+\clearpage
+\appendix
+\section{How to read this guide}\label{sec:howto}
+
+\noindent This appendix is an offer, not a rule. The parts were written so that each one, or a short path through a few of them, makes sense on its own. Read straight through, follow one of the suggested paths, or jump to whatever you need. The four \emph{lenses} (algebra, geometry, probability, number theory) are introduced on page~\pageref{sec:lenses}. They are a way to notice connections, not a classification you have to keep track of.
+
+\subsection*{The parts at a glance}
+\begin{center}\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}l r >{\raggedright\arraybackslash}X l >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Part} & \textbf{Page} & \textbf{Main lenses} & \textbf{Level} & \textbf{Builds on}\\\midrule
+I \ Cholesky & \pageref{pt:I} & \LA, \LG, \LP & \lvl1 & basic linear algebra\\
+II \ Decompositions & \pageref{pt:II} & \LA & \lvl2 & I\\
+III \ SVD & \pageref{pt:III} & \LA, \LG & \lvl2 & matrix--vector products; II helps\\
+Interlude \ Gram matrices & \pageref{pt:Int} & \LA, \LG & \lvl2 & III\\
+IV \ SPD geometry & \pageref{pt:IV} & \LG, \LP & \lvl2 & I, Interlude\\
+V \ Riemannian geometry & \pageref{pt:V} & \LG, \LP & \lvl3 & IV; some calculus\\
+VI \ Large-scale methods & \pageref{pt:VI} & \LA & \lvl2 & I; III for low rank\\
+Synthesis \ Gaussian processes & \pageref{pt:Cap} & \LA, \LP & \lvl2 & I, IV\\
+Outlook \ Information & \pageref{pt:Info} & \LP, \LA & \lvl2 & Synthesis\\
+Outlook \ Physics & \pageref{pt:Out} & \LA, \LG & \lvl3 & III, V\\
+Extra \ Number theory & \pageref{pt:Ext} & \LN, \LG & \lvl2 & Interlude, IV\\
+\bottomrule
+\end{tabularx}
+\end{center}
+{\small \lvl1 introductory \quad \lvl2 intermediate \quad \lvl3 advanced}
+
+\subsection*{Suggested paths}
+\begin{itemize}
+\item \textbf{Fast track} (about 7 pages): Part I (Sections~\ref{sec:motivation}--\ref{sec:apps}), then the map in Section~\ref{sec:map}.
+\item \textbf{New to the SVD} (about 10 pages): page~\pageref{sec:lenses}, Section~\ref{sec:geometry}, then Sections~\ref{sec:svdellipse}--\ref{sec:svdex}, and Section~\ref{sec:eiggeo} if you want to see why eigenvalues are not enough.
+\item \textbf{Machine-learning path}: I $\to$ III $\to$ Interlude $\to$ IV $\to$ VI $\to$ Synthesis, with the information outlook (Section~\ref{sec:info}) as a natural continuation.
+\item \textbf{The ellipse thread}: Section~\ref{sec:geometry} $\to$ \ref{sec:svdellipse}--\ref{sec:svdex} $\to$ \ref{sec:twoell} $\to$ \ref{sec:ellipsoids} $\to$ \ref{sec:forms}, from Cholesky to number theory.
+\end{itemize}
+\noindent Partial paths are fine: every primer says what a part contains, and every \emph{Connections} box says where its ideas reappear.
+
+\noindent The companion notebook follows the same order and names the guide sections each of its parts accompanies, so you can read a section and then try it out.
+
+\end{document}
