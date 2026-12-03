@@ -8,7 +8,7 @@ def code(s): cells.append(nbf.v4.new_code_cell(s.strip("\n")))
 md(r"""
 # From Cholesky to the SVD — Companion Notebook
 
-**Christian Schupfner** · Version 1.0, December 2026 · [github.com/cschupfner/from-cholesky-to-svd](https://github.com/cschupfner/from-cholesky-to-svd)
+**Christian Schupfner** · Version 1.3, December 2026 · [github.com/cschupfner/from-cholesky-to-svd](https://github.com/cschupfner/from-cholesky-to-svd)
 
 This notebook lets you compute, check and explore every part of the guide *From Cholesky to the SVD: Matrix Decompositions and the Geometry of SPD Matrices*: Cholesky from scratch, the SVD as the axes of an ellipse, Gram matrices, Gaussian conditioning, the SPD cone, large-scale methods and the outlooks. Read it alongside the PDF guide, [`From_Cholesky_to_the_SVD_Guide.pdf`](https://github.com/cschupfner/from-cholesky-to-svd/blob/main/From_Cholesky_to_the_SVD_Guide.pdf); section numbers in brackets, e.g. **[Guide §5]**, point to it.
 
@@ -377,6 +377,125 @@ check("3D rotation: eigenvalue 1 with the axis as eigenvector, plus a pair e^(±
 """)
 
 md(r"""
+### 🎛️ Shadows of rotations, and Apollonius **[Guide §10.4, Figure 10]**
+Take a 3D rotation by $\theta$ about an axis that is tilted by $\alpha$ from $x_3$ towards $x_1$, and look only at what it does inside the $x_1x_2$-plane: the upper-left $2\times2$ block $B$, i.e. rotate, then project straight down. With $\alpha=0$ you see a pure rotation (eigenvalues $e^{\pm i\theta}$). With $\alpha=90^\circ$ you see a pure stretch (eigenvalues $1$ and $\cos\theta$). In between, a rotation that also shrinks. The singular values never exceed 1: straight-down shadows only shrink.
+""")
+
+code(r"""
+from scipy.spatial.transform import Rotation as Rot
+
+def shadow_block(theta_deg, alpha_deg):
+    a = np.deg2rad(alpha_deg); n = np.array([np.sin(a), 0, np.cos(a)])
+    return Rot.from_rotvec(np.deg2rad(theta_deg) * n).as_matrix()[:2, :2]
+
+def shadow_demo(theta_deg=57, alpha_deg=45):
+    B = shadow_block(theta_deg, alpha_deg); lam = np.linalg.eigvals(B); s = np.linalg.svd(B, compute_uv=False)
+    x = np.array([1., 0]); pts = [x]
+    for _ in range(40):
+        x = B @ x; pts.append(x)
+    pts = np.array(pts).T
+    fig, ax = plt.subplots(1, 2, figsize=(9, 4.2))
+    ax[0].plot(*CIRCLE, color=GREY, ls="--", lw=.8); ax[0].plot(*(B @ CIRCLE), color=ORANGE, lw=2, label="B · circle")
+    ax[0].plot(*pts, "-", color=BLUE, lw=.6, alpha=.5); ax[0].scatter(*pts, c=np.arange(pts.shape[1]), cmap="viridis", s=12, zorder=3)
+    axes_equal(ax[0], 1.3); ax[0].legend(loc="upper right", fontsize=8); ax[0].set_title("the shadow B and repeated application")
+    ax[1].plot(*CIRCLE, color=GREY, ls="--", lw=.8); ax[1].plot(lam.real, lam.imag, "o", color=RED, ms=7)
+    ax[1].axhline(0, color=GREY, lw=.5); ax[1].axvline(0, color=GREY, lw=.5); axes_equal(ax[1], 1.2); ax[1].set_title("eigenvalues of B")
+    plt.show()
+    print(f"axis tilt {alpha_deg}°:  eigenvalues {np.round(lam, 3)},  |λ| = {np.round(abs(lam), 3)},  singular values {np.round(s, 3)}")
+interact(shadow_demo, theta_deg=IntSlider(value=57, min=0, max=180, step=3), alpha_deg=IntSlider(value=45, min=0, max=90, step=5));
+""")
+
+code(r"""
+th = np.deg2rad(57)
+check("light straight down: tilting about x1 gives diag(1, cos θ) = Re of e^(iθ)", np.allclose(shadow_block(57, 90), np.diag([1, np.cos(th)])))
+check("axis = x3: the shadow is a pure rotation, |λ| = 1", np.allclose(abs(np.linalg.eigvals(shadow_block(57, 0))), 1))
+lam45 = np.linalg.eigvals(shadow_block(57, 45))
+check("tilted axis: complex eigenvalues of modulus < 1 (a damped rotation)", np.all(abs(lam45.imag) > 1e-6) and np.all(abs(lam45) < 1))
+check("straight-down shadows never stretch: all singular values ≤ 1",
+      all(np.linalg.svd(shadow_block(t, a), compute_uv=False).max() <= 1 + 1e-12 for t in range(0, 181, 15) for a in range(0, 91, 15)))
+Q3, _ = np.linalg.qr(rng.standard_normal((3, 3)))
+check("CS decomposition: a 2×2 block of a 3×3 orthogonal matrix keeps a singular value 1 (only one axis can shrink)",
+      np.isclose(np.linalg.svd(Q3[:2, :2], compute_uv=False)[0], 1))
+# slanted light: oblique projection onto the plane x3 = 0 along d
+phi = np.deg2rad(60); d = np.array([np.sin(phi), 0, np.cos(phi)])
+Pob = np.eye(3) - np.outer(d, [0, 0, 1]) / d[2]
+check("oblique projection: P² = P and eigenvalues {0, 1, 1}, but not symmetric",
+      np.allclose(Pob @ Pob, Pob) and np.allclose(sorted(np.linalg.eigvals(Pob).real), [0, 1, 1]) and not np.allclose(Pob, Pob.T))
+check("oblique projection stretches: largest singular value = 1/cos φ = 2", np.isclose(np.linalg.svd(Pob, compute_uv=False)[0], 1 / np.cos(phi)))
+# Halmos dilation: every contraction is the shadow of an orthogonal matrix
+T = rng.standard_normal((3, 3)); T /= 1.2 * np.linalg.norm(T, 2)
+Ud = np.block([[T, sla.sqrtm(np.eye(3) - T @ T.T).real], [sla.sqrtm(np.eye(3) - T.T @ T).real, -T.T]])
+check("Halmos dilation: U is orthogonal (6×6) and its upper-left block is T", np.allclose(Ud.T @ Ud, np.eye(6)) and np.allclose(Ud[:3, :3], T))
+# Apollonius: the signs of the eigenvalues of a quadratic form name the conic
+def conic_type(a, b, c):        # a x² + 2b xy + c y² = 1
+    ev = np.linalg.eigvalsh(np.array([[a, b], [b, c]])); ev[abs(ev) < 1e-12] = 0
+    return "ellipse" if ev.min() > 0 else "parabolic" if ev.min() == 0 else "hyperbola"
+check("inertia names the conic: (2,1,3) ellipse, (1,1,1) parabolic case (one zero eigenvalue), (1,2,1) hyperbola",
+      [conic_type(2, 1, 3), conic_type(1, 1, 1), conic_type(1, 2, 1)] == ["ellipse", "parabolic", "hyperbola"])
+""")
+
+md(r"""
+### The shadow in block form: staying and leaking **[Guide §10.4, Figure 11]**
+Write an orthogonal $U$ in blocks $\begin{pmatrix}T&B\\C&D\end{pmatrix}$ with $T$ the $n\times n$ corner for the subspace $V$. Rotate, then project back: $\mathbf x\mapsto(\mathbf x,\mathbf 0)\mapsto(T\mathbf x,C\mathbf x)\mapsto T\mathbf x$. What the shadow loses is exactly what leaks out: $\|T\mathbf x\|^2+\|C\mathbf x\|^2=\|\mathbf x\|^2$. Eigenvalues on the unit circle mean *stays in $V$*, eigenvalues inside the disk mean *partly turned out of $V$*.
+""")
+
+code(r"""
+def rot2(a): return np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+# V = first 3 of 5 coordinates; one rotation plane inside V, one meeting V in a line
+U5 = np.eye(5); U5[:2, :2] = rot2(0.9); U5[2:4, 2:4] = rot2(2.3)
+Tb, Cb = U5[:3, :3], U5[3:, :3]
+lam = np.linalg.eigvals(Tb)
+print("eigenvalues of the shadow T:", np.round(lam, 3))
+check("block identity T^T T + C^T C = I (first block column of U is orthonormal)", np.allclose(Tb.T @ Tb + Cb.T @ Cb, np.eye(3)))
+xr = rng.standard_normal(3)
+check("shadow loses exactly the leak: |Tx|² + |Cx|² = |x|²", np.isclose(np.linalg.norm(Tb @ xr) ** 2 + np.linalg.norm(Cb @ xr) ** 2, xr @ xr))
+check("plane inside V gives e^(±0.9i); plane meeting V in a line gives cos 2.3 < 0 (a flip)",
+      np.allclose(sorted(np.angle(lam[abs(lam.imag) > 1e-9])), [-0.9, 0.9]) and np.allclose(lam[abs(lam.imag) < 1e-9].real, np.cos(2.3)))
+w, Vw = np.linalg.eig(Tb); unit = np.isclose(abs(w), 1)
+check("eigenvalues on the circle do not leak: C v = 0 for them", np.allclose(Cb @ Vw[:, unit], 0))
+check("repeated shadows are not the shadow of U^k: T² ≠ corner of U²", not np.allclose(Tb @ Tb, (U5 @ U5)[:3, :3]))
+check("a flip is the shadow of a half-turn: corner of a 180° rotation about x1 = diag(1, -1)",
+      np.allclose(shadow_block(180, 90), np.diag([1, -1])))
+from scipy.stats import ortho_group
+inside = all(np.abs(np.linalg.eigvals(ortho_group.rvs(7, random_state=rng)[:4, :4])).max() < 1 for _ in range(40))
+check("random orthogonal U (N = 7): eigenvalues of the 4×4 corner all lie inside the unit disk", inside)
+""")
+
+md(r"""
+### Quaternions: the shadow without a leak **[Guide §10.4, Connections box]**
+Left multiplication by a unit quaternion $q=\cos\theta+\sin\theta\,\mathbf u$ is a 4D rotation. On the imaginary part $V=\mathbb R^3$ it leaks: its shadow has eigenvalues $e^{\pm i\theta}$ (plane $\perp\mathbf u$) and $\cos\theta$ (the axis $\mathbf u$). The sandwich $\mathbf v\mapsto q\mathbf v\bar q$ has no leak and rotates by $2\theta$. Unit quaternions are $SU(2)$, which turns a qubit's Bloch vector by the same rotation.
+""")
+
+code(r"""
+def qmul(a, b):
+    a0, a1, a2, a3 = a; b0, b1, b2, b3 = b
+    return np.array([a0*b0 - a1*b1 - a2*b2 - a3*b3, a0*b1 + a1*b0 + a2*b3 - a3*b2,
+                     a0*b2 - a1*b3 + a2*b0 + a3*b1, a0*b3 + a1*b2 - a2*b1 + a3*b0])
+th = 0.6; u = np.array([1., 2, 2]) / 3
+q = np.r_[np.cos(th), np.sin(th) * u]; qbar = q * np.r_[1, -1, -1, -1]
+Lq = np.array([qmul(q, e) for e in np.eye(4)]).T                  # v -> q v   (4x4)
+Sq = np.array([qmul(qmul(q, e), qbar) for e in np.eye(4)]).T      # v -> q v q̄
+check("left multiplication by a unit quaternion is a 4D rotation", np.allclose(Lq.T @ Lq, np.eye(4)) and np.isclose(np.linalg.det(Lq), 1))
+lamL = np.linalg.eigvals(Lq[1:, 1:])
+print("shadow of v -> qv on R^3:", np.round(lamL, 4), "  (cos θ =", round(np.cos(th), 4), ")")
+check("its shadow on R^3: e^(±iθ) (plane ⊥ u, no leak) and cos θ (the axis u leaks)",
+      np.allclose(sorted(np.angle(lamL[abs(lamL.imag) > 1e-9])), [-th, th]) and np.allclose(abs(lamL[abs(lamL.imag) > 1e-9]), 1)
+      and np.allclose(lamL[abs(lamL.imag) < 1e-9].real, np.cos(th)))
+check("the sandwich has no leak (B = C = 0) and rotates R^3 by 2θ about u",
+      np.allclose(Sq[0, 1:], 0) and np.allclose(Sq[1:, 0], 0) and np.allclose(Sq[1:, 1:] @ u, u)
+      and np.isclose(np.trace(Sq[1:, 1:]), 1 + 2 * np.cos(2 * th)))
+check("q and -q give the same 3D rotation (double cover)",
+      np.allclose(np.array([qmul(qmul(-q, e), -qbar) for e in np.eye(4)]).T, Sq))
+# SU(2) and the Bloch sphere: i, j, k  <->  -iσx, -iσy, -iσz
+sx, sy, sz = np.array([[0, 1], [1, 0]]), np.array([[0, -1j], [1j, 0]]), np.diag([1., -1])
+Uq = q[0] * np.eye(2) + q[1] * (-1j * sx) + q[2] * (-1j * sy) + q[3] * (-1j * sz)
+r = np.array([0.3, -0.5, 0.6]); rho = 0.5 * (np.eye(2) + r[0] * sx + r[1] * sy + r[2] * sz)
+rho2 = Uq @ rho @ Uq.conj().T
+r2 = np.real([np.trace(rho2 @ sx), np.trace(rho2 @ sy), np.trace(rho2 @ sz)])
+check("U ρ U* turns the Bloch vector exactly as the quaternion sandwich turns R^3", np.allclose(r2, Sq[1:, 1:] @ r))
+""")
+
+md(r"""
 ### Why pivoting matters **[Guide §9.1]**
 Elimination without row swaps on $\begin{pmatrix}\varepsilon&1\\1&1\end{pmatrix}$ with a tiny $\varepsilon$:
 """)
@@ -495,7 +614,7 @@ interact(svd_stage, stage=IntSlider(value=3, min=0, max=3));
 """)
 
 md(r"""
-### 🎛️ Best low-rank approximation (Eckart–Young) **[Guide §10.5]**
+### 🎛️ Best low-rank approximation (Eckart–Young) **[Guide §10.6]**
 """)
 
 code(r"""
@@ -651,7 +770,7 @@ check("l_33^2 = Var(x3|x1,x2) = 9  (Exercise 7)", np.isclose(L[2, 2] ** 2, v3) a
 """)
 
 md(r"""
-### 🎛️ Shadow and slice: marginal vs conditional **[Guide §14.2, Figure 16]**
+### 🎛️ Shadow and slice: marginal vs conditional **[Guide §14.2, Figure 18]**
 For $\Sigma=\begin{pmatrix}\Sigma_{bb}&\Sigma_{ba}\\\Sigma_{ab}&\Sigma_{aa}\end{pmatrix}=\begin{pmatrix}4&3\\3&4\end{pmatrix}$ the **shadow** of the 1-sd ellipse on the $x_a$-axis has half-width $\sqrt{\Sigma_{aa}}=2$ (the marginal). The **slice** through the centre has half-width $\sqrt S$, with the Schur complement $S=\Sigma_{aa}-\Sigma_{ab}\Sigma_{bb}^{-1}\Sigma_{ba}=1.75$ (the conditional). Move the observed $x_b$: the red slice slides along the regression line but keeps its width.
 """)
 

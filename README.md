@@ -2,9 +2,9 @@
 
 **Matrix Decompositions and the Geometry of SPD Matrices — A Primer and Implementation Guide**
 
-Christian Schupfner · Version 1.0, December 2026
+Christian Schupfner · Version 1.3, December 2026
 
-[📄 Read the guide (PDF, 60 pages)](From_Cholesky_to_the_SVD_Guide.pdf) ·
+[📄 Read the guide (PDF, 63 pages)](From_Cholesky_to_the_SVD_Guide.pdf) ·
 [![Open the notebook in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/cschupfner/from-cholesky-to-svd/blob/main/from_cholesky_to_svd_companion.ipynb)
 
 ---
@@ -25,7 +25,7 @@ Along the way it covers Gram matrices, PCA and ridge regression, kernels and the
 | Path | Content |
 |---|---|
 | `From_Cholesky_to_the_SVD_Guide.pdf` | The guide |
-| `from_cholesky_to_svd_companion.ipynb` | Companion notebook: runs top to bottom in Colab, with interactive widgets, 125 known-answer checks and the exercises |
+| `from_cholesky_to_svd_companion.ipynb` | Companion notebook: runs top to bottom in Colab, with interactive widgets, 146 known-answer checks and the exercises |
 | `code/` | The Python listings printed in the guide; each runs on its own (`python code/cholesky_pure.py`) |
 | `source/guide.tex` | LaTeX source of the guide |
 | `source/fig/` | Figures used by the guide |
@@ -62,4 +62,4 @@ Quotations in the guide (Germain, Blake, Plato, Heraclitus, Laplace, Saint-Exup�
 
 ## Citation
 
-> Christian Schupfner, *From Cholesky to the SVD: Matrix Decompositions and the Geometry of SPD Matrices*, Version 1.0, December 2026. https://github.com/cschupfner/from-cholesky-to-svd
+> Christian Schupfner, *From Cholesky to the SVD: Matrix Decompositions and the Geometry of SPD Matrices*, Version 1.3, December 2026. https://github.com/cschupfner/from-cholesky-to-svd

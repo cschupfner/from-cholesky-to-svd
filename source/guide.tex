@@ -32,7 +32,7 @@
 \newcommand{\partheading}[2]{\par\Needspace{16\baselineskip}\bigskip\begin{center}{\large\scshape\color{accent}#1}\\[2pt]{\Large\bfseries\color{navy}#2}\end{center}\smallskip}
 
 \pagestyle{fancy}\fancyhf{}
-\fancyfoot[L]{\small\color{gray}From Cholesky to the SVD --- Primer \& Implementation Guide \quad v1.0}
+\fancyfoot[L]{\small\color{gray}From Cholesky to the SVD --- Primer \& Implementation Guide \quad v1.3}
 \fancyfoot[R]{\small\color{gray}Page \thepage}
 \renewcommand{\headrulewidth}{0pt}
 
@@ -70,7 +70,7 @@
 \newcommand{\diag}{\operatorname{diag}}
 \newcommand{\rank}{\operatorname{rank}}
 
-\hypersetup{pdfauthor={Christian Schupfner},pdfsubject={Version 1.0, December 2026},pdfpagelayout=SinglePage,pdfstartview=Fit,pdfpagemode=UseOutlines,pdfcenterwindow=true,pdfdisplaydoctitle=true,pdftitle={From Cholesky to the SVD: Matrix Decompositions and the Geometry of SPD Matrices}}
+\hypersetup{pdfauthor={Christian Schupfner},pdfsubject={Version 1.3, December 2026},pdfpagelayout=SinglePage,pdfstartview=Fit,pdfpagemode=UseOutlines,pdfcenterwindow=true,pdfdisplaydoctitle=true,pdftitle={From Cholesky to the SVD: Matrix Decompositions and the Geometry of SPD Matrices}}
 \setlist{itemsep=2pt,topsep=4pt}
 
 \begin{document}
@@ -82,7 +82,7 @@
 {\large\color{navy} Matrix Decompositions and the Geometry of SPD Matrices}\\[3pt]{\normalsize\color{navy} A Primer and Implementation Guide}\\[6pt]
 {\itshape Cholesky, LU, QR, eigen- and singular value decompositions, Gram matrices and ellipsoids,\\ with applications in machine learning, physics and number theory}\\[8pt]
 {\normalsize\bfseries Christian Schupfner}\\[1pt]
-{\small Version 1.0, December 2026\quad$\cdot$\quad\href{https://github.com/cschupfner/from-cholesky-to-svd}{\texttt{github.com/cschupfner/from-cholesky-to-svd}}}
+{\small Version 1.3, December 2026\quad$\cdot$\quad\href{https://github.com/cschupfner/from-cholesky-to-svd}{\texttt{github.com/cschupfner/from-cholesky-to-svd}}}
 \end{center}
 {\color{navy!40}\rule{\linewidth}{0.6pt}}
 
@@ -425,7 +425,7 @@ Every factorization writes a matrix as a product of simpler factors: triangular,
 $A=\left(\begin{smallmatrix}\varepsilon&1\\1&1\end{smallmatrix}\right)$ with $\varepsilon=10^{-20}$. Eliminating without a swap uses the multiplier $1/\varepsilon=10^{20}$ and gives $u_{22}=1-10^{20}$, which rounds to $-10^{20}$. The information in $a_{22}$ is lost, and the computed solution of $A\x=(1,2)\T$ is $\x\approx(0,1)$ instead of the correct $\approx(1,1)$. Partial pivoting swaps the rows first so that every multiplier satisfies $|\ell_{ij}|\le1$. Bounded multipliers are not yet a guarantee: backward stability also needs the \emph{growth factor} $\max|u_{ij}|/\max|a_{ij}|$ to stay small, and for partial pivoting it can reach $2^{n-1}$ (Wilkinson's example: ones on the diagonal and in the last column, $-1$ below the diagonal). Such matrices practically never arise, so LU with partial pivoting is backward stable \emph{in practice}, and it is what every library uses. Cholesky never needs this step, because of the bound $\ell_{ij}^2\le a_{ii}$ from Section~\ref{sec:motivation}.
 
 %-------- LDL
-\subsection{LDL$^\top$: the square-root-free relative}
+\subsection{LDL$^\top$: the square-root-free relative}\label{sec:ldl}
 Factor the diagonal out of the Cholesky factor: $L_{\text{chol}}=\tilde L D^{1/2}$, which gives $A=\tilde L D\tilde L\T$ with $\tilde L$ unit lower triangular. For our running example,
 \[
 A=\underbrace{\begin{pmatrix}1&0&0\\3&1&0\\-4&5&1\end{pmatrix}}_{\tilde L}
@@ -599,6 +599,71 @@ Check: $\sigma_1\sigma_2=15=|\det A|$, and $\kappa_2(A)=\sigma_1/\sigma_2=3$.
 \begin{warnbox}[title=Use this for understanding{,} not for computing]
 Forming $A\T A$ squares the condition number. Singular values below about $\sqrt{u}\,\sigma_1\approx10^{-8}\sigma_1$ are then lost in round-off. Library SVDs (Golub--Kahan bidiagonalisation followed by an implicit QR or divide-and-conquer iteration) work on $A$ directly.
 \end{warnbox}
+
+\epigraphsection
+\subsection{Shadows and sections: the ellipse from Apollonius to the SVD}\label{sec:shadows}
+\begin{center}
+\begin{minipage}{0.92\linewidth}\centering
+{\itshape\color{navy}``[They] will be found worthy of acceptance for the sake of the demonstrations themselves, just as we accept many other things in mathematics for this reason and for no other.''}\\[2pt]
+{\small\color{gray}\foreignlanguage{greek}{\dots\ δι᾽ αὐτὰς τὰς ἀποδείξεις ἄξια ἔσται ἀποδοχῆς· καὶ γὰρ ἄλλα πολλὰ τῶν ἐν τοῖς μαθήμασι διὰ τοῦτο καὶ οὐ δι᾽ ἄλλο τι ἀποδεχόμεθα.}}\\[2pt]
+{\small --- Apollonius of Perga, \emph{Conics}, preface to Book IV}
+\end{minipage}
+\end{center}
+
+\noindent The ellipse is older than any matrix. Apollonius obtained it, around 200\,BC, as a section of a cone: a shadow cast by a point of light. Shadows are projections, so it is natural to ask which stretches a shadow can produce (Figure~\ref{fig:shadows}).
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/shadows_sections.pdf}
+\caption{Shadows and sections. (a)~Light straight down: the shadow of a tilted circle has semi-axes $1$ and $\cos\theta$, never longer than the circle. (b)~A slanted plane through parallel rays: semi-axes $1$ and $1/\cos\theta$. (c)~Light from a point: the three conic sections of Apollonius, seen edge-on, and the curves they cut. (d)~Eigenvalues of the upper-left $2\times2$ block of a rotation by $\theta=1$ about an axis tilted from $x_3$ towards the plane: from $e^{\pm i\theta}$ (rotation) through a damped rotation to the real pair $1,\cos\theta$ (stretch).}
+\label{fig:shadows}
+\end{figure}
+
+\paragraph{Light straight down: shadows only shrink.} Tilt the unit circle about the $x_1$-axis by $\theta$ and project it straight down onto the $x_1x_2$-plane. The shadow is an ellipse with semi-axes $1$ and $\cos\theta$: the map is $\operatorname{diag}(1,\cos\theta)$, the upper-left $2\times2$ block of the 3D rotation. The rotation turns the $x_2x_3$-plane with eigenvalues $e^{\pm i\theta}$, and the shadow keeps their real part, $\cos\theta=\operatorname{Re}e^{i\theta}$. Rotations keep lengths and orthogonal projections ($P=P\T=P^2$, singular values $0$ and $1$) can only lose length, so every factor obtained this way is at most $1$.
+
+\paragraph{Slanted light: shadows can stretch.} Parallel rays through the circle form a cylinder; a plane cutting it at the angle $\theta$ gives an ellipse with semi-axes $1$ and $1/\cos\theta$. This is an \emph{oblique} projection: still $P^2=P$, with eigenvalues $0$ and $1$, but not symmetric, and its largest singular value $1/\cos\theta$ can be as large as we like. Once more the eigenvalues cannot see the stretch, exactly as for the shear in Section~\ref{sec:eiggeo}.
+
+\paragraph{Every contraction is the shadow of a rotation.} The 3D example generalises. If $\|T\|\le1$, then
+\[
+U=\begin{pmatrix}T&(I-TT\T)^{1/2}\\(I-T\T T)^{1/2}&-T\T\end{pmatrix}
+\]
+is orthogonal and $T$ is its upper-left block (Halmos dilation): \emph{every contraction is a rotation in $2n$ dimensions, seen in $n$ of them}. One extra dimension per direction that actually shrinks is enough and necessary: an $n\times n$ block of an $N\times N$ orthogonal matrix has at least $2n-N$ singular values equal to $1$ (CS decomposition). So a 3D rotation can shrink only one axis of a circle; shrinking both needs four dimensions. With the SVD, any matrix is $\sigma_1$ times such a shadow, between two rotations. In quantum theory the same statement is Stinespring's theorem: every noisy channel, for example one that squeezes the Bloch sphere into an ellipsoid, is a unitary evolution of a larger system of which we see only a part (Section~\ref{sec:physics}).
+
+\paragraph{Where the rotation axis points.} Panel (d) follows the eigenvalues of the $2\times2$ shadow of a 3D rotation by a fixed angle as its axis tilts. Axis along $x_3$: a rotation inside the plane, eigenvalues $e^{\pm i\theta}$ on the unit circle. Axis inside the plane: real eigenvalues $1$ and $\cos\theta$, a stretch along orthogonal axes. In between: complex eigenvalues of modulus below $1$, a rotation that also shrinks, so repeated application spirals inwards. Complex and real eigenvalues are two views of one rotation, seen from different angles.
+
+\paragraph{The shadow in block form.} Split the coordinates of the large space as $(\x,\y)$ with $\x\in V=\R^n$ and $\y\in\R^{N-n}$, and write the orthogonal map in blocks (Figure~\ref{fig:shadowblocks}a):
+\[
+U=\begin{pmatrix}T&B\\ C&D\end{pmatrix},\qquad
+\x\;\longmapsto\;\begin{pmatrix}\x\\ \mathbf 0\end{pmatrix}\;\overset{U}{\longmapsto}\;\begin{pmatrix}T\x\\ C\x\end{pmatrix}\;\longmapsto\;T\x .
+\]
+``Rotate, then project back'' keeps the upper part and discards the lower one: $T=PUP\T$ with $P=(I_n\;\;0)$. The first block column of $U$ has orthonormal columns, $T\T T+C\T C=I$, so
+\[
+\|T\x\|^2+\|C\x\|^2=\|\x\|^2 :
+\]
+the shadow loses exactly what leaks out of $V$ (Figure~\ref{fig:shadowblocks}b). The singular values of $T$ are the cosines of the angles by which $U$ turns $V$ away from itself, and $\sigma_i=1$ means that this direction does not leak at all. Applying the shadow repeatedly is not the shadow of $U^k$: $T^2=PUP\T PUP\T\neq PU^2P\T$, because whatever has leaked is discarded and never flows back through $B$. This is why repeated shadows decay.
+
+\paragraph{Staying and leaking.} If $T\x=\lambda\x$ with $|\lambda|=1$, then $\|C\x\|^2=\|\x\|^2-\|T\x\|^2=0$: such a direction never leaves $V$. Collecting these directions splits $V$ orthogonally into a part where $T$ is itself orthogonal (rotations and flips, eigenvalues on the unit circle) and a part where every eigenvalue satisfies $|\lambda|<1$, so that $T^k\to0$ there (the Sz.-Nagy--Foia\c{s} decomposition, in finite dimensions). Eigenvalues on the circle mean \emph{stays in $V$}; eigenvalues inside the disk mean \emph{partly turned out of $V$} (Figure~\ref{fig:shadowblocks}c). In $N$ dimensions the single axis of the 3D picture is replaced by rotation planes: a plane inside $V$ gives $e^{\pm i\theta}$, a plane meeting $V$ in a line gives the real eigenvalue $\cos\theta$, and planes in general position give eigenvalues inside the disk.
+
+\paragraph{A flip is the shadow of a half-turn.} If that angle exceeds $90^\circ$, the eigenvalue $\cos\theta$ is negative. A rotation by $180^\circ$ about the $x_1$-axis, seen from above, is $\operatorname{diag}(1,-1)$: a reflection is the shadow of a rotation in one dimension more. A left glove can be turned into a right glove, but only through a further dimension. So every real eigenvalue in $[-1,1]$ and every complex eigenvalue in the unit disk is a rotation seen at a slant; only factors above $1$ need slanted light or a scaling.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\linewidth]{fig/shadow_blocks.pdf}
+\caption{The shadow of a rotation, in general. (a)~The orthogonal map $U$ in blocks: $T$ is what stays in $V$, $C$ what leaks out, $B$ what would flow back in. (b)~Rotate, then project back: $\x\in V$ goes to $U\x$, whose shadow $T\x$ is shorter by exactly the leak $C\x$. (c)~Eigenvalues of $T$. Large markers: $V=\R^3$ in $\R^5$, with one rotation plane inside $V$ (blue, on the circle) and one meeting $V$ in a line, turned by $2.3>\pi/2$ (red, the negative real eigenvalue $\cos2.3$: a flip). Grey: corners $T$ ($n=4$) of 40 random orthogonal $U$ ($N=7$), all inside the disk.}
+\label{fig:shadowblocks}
+\end{figure}
+
+\paragraph{Light from a point: Apollonius' three sections.} Rays from one point through a circle form a cone. A plane tilted less than the cone's side cuts an ellipse, one parallel to the side a parabola, a steeper one both nappes in a hyperbola. Apollonius named them after a comparison of areas: in his description the square on the ordinate \emph{falls short of} (\foreignlanguage{greek}{ἔλλειψις}), \emph{matches} (\foreignlanguage{greek}{παραβολή}) or \emph{exceeds} (\foreignlanguage{greek}{ὑπερβολή}) a rectangle on the parameter. In modern terms the names record the signs of the eigenvalues of the quadratic form: both positive, one zero, or opposite signs. This is Sylvester's law of inertia, read off from the signs of $D$ in $LDL\T$ (Section~\ref{sec:ldl}), and the same three cases are classified by the discriminant in Section~\ref{sec:forms}.
+
+
+
+\begin{connbox}[title={Connections: quaternions, the shadow without a leak}]\label{box:quat}
+A unit quaternion $q=\cos\theta+\sin\theta\,\mathbf u$ (with $\mathbf u$ a unit vector, $\mathbf u^2=-1$) multiplies $\mathbb H=\R^4$ without changing lengths, so $\mathbf v\mapsto q\mathbf v$ is a 4D rotation. Take $V=\R^3$, the purely imaginary quaternions. Then
+\[
+q\mathbf v=\underbrace{-\sin\theta\,(\mathbf u\cdot\mathbf v)}_{\text{leak }C\mathbf v\ (\text{real part})}+\underbrace{\cos\theta\,\mathbf v+\sin\theta\,\mathbf u\times\mathbf v}_{\text{shadow }T\mathbf v},
+\]
+which is exactly the picture above: in the plane perpendicular to $\mathbf u$ nothing leaks and $T$ rotates by $\theta$ (eigenvalues $e^{\pm i\theta}$); the direction $\mathbf u$ leaks into the real axis and shrinks to $\cos\theta$. The sandwich $\mathbf v\mapsto q\mathbf v\bar q$ multiplies once more from the right, which sends the leak back and turns the plane by another $\theta$: a 4D rotation with $C=0$ that maps $V$ onto itself, namely the 3D rotation by $2\theta$ about $\mathbf u$. This is the origin of the half-angle in quaternion rotations. In general every 4D rotation is $\mathbf v\mapsto p\mathbf v\bar q$ for two unit quaternions, and the 3D rotations are those with $p=q$: the 4D rotations whose block form has $B=C=0$.
+
+\emph{Physics.} Unit quaternions form $SU(2)$, with $i,j,k\leftrightarrow -i\sigma_x,-i\sigma_y,-i\sigma_z$. Since $q$ and $-q$ give the same rotation, a spin-$\frac12$ state returns to itself only after $720^\circ$. A qubit's density matrix $\rho=\frac12(I+\mathbf r\cdot\boldsymbol\sigma)$ is turned by $U\rho U^*$ exactly as the Bloch vector $\mathbf r$ is turned by the sandwich (Section~\ref{sec:physics}). The construction $\mathbf v\mapsto s\mathbf v s^{-1}$ works in every dimension and signature through Clifford algebras, which supply the spinors of relativistic physics. Numbers whose multiplication preserves length, however, exist only in dimensions $1,2,4,8$ (Hurwitz): the reals, complex numbers, quaternions and octonions.
+\end{connbox}
 
 \subsection{What the SVD tells you}
 \begin{center}\small
@@ -1344,7 +1409,7 @@ The tools of this guide are not specific to machine learning. In physics they ap
 \subsection{Quantum theory}
 Quantum mechanics is linear algebra over $\mathbb C$ with Hermitian matrices (Section~\ref{sec:existence}, ``Complex matrices''). Three of its basic objects are ones we have met.
 \begin{itemize}
-\item \textbf{Density matrices are PSD matrices.} A quantum state is a Hermitian $\rho\succeq0$ with $\operatorname{tr}\rho=1$. Mixed states fill (a slice of) the PSD cone. Pure states $\rho=|\psi\rangle\langle\psi|$ are rank one, the ``flat ellipsoids'' of Section~\ref{sec:gram}. Overlap matrices $\langle\psi_i|\psi_j\rangle$ are Gram matrices.
+\item \textbf{Density matrices are PSD matrices.} A quantum state is a Hermitian $\rho\succeq0$ with $\operatorname{tr}\rho=1$. Mixed states fill (a slice of) the PSD cone. Pure states $\rho=|\psi\rangle\langle\psi|$ are rank one, the ``flat ellipsoids'' of Section~\ref{sec:gram}. Overlap matrices $\langle\psi_i|\psi_j\rangle$ are Gram matrices. For a qubit, $\rho=\frac12(I+\mathbf r\cdot\boldsymbol\sigma)$ with Bloch vector $\|\mathbf r\|\le1$: a unitary turns $\mathbf r$ by the quaternion sandwich of Section~\ref{sec:shadows}, and a noisy channel shrinks the Bloch ball to an ellipsoid, a shadow in the sense of the Halmos dilation.
 \item \textbf{The Schmidt decomposition is the SVD.} A pure state of two subsystems, $|\psi\rangle=\sum_{ij}C_{ij}|i\rangle|j\rangle$, is described by its coefficient matrix $C$. Writing $C=U\Sigma V^*$ gives
 \[
 |\psi\rangle=\sum_k\sigma_k\,|u_k\rangle|v_k\rangle,\qquad \sum_k\sigma_k^2=1 .
